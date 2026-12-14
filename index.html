@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F2E2A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cantoria">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Cantoria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+<style>
+  :root {
+    --fundo:#0F2E2A; --sup:#1B4A42; --sup2:#24594F; --mostarda:#F2B33D; --coral:#FF7A5C; --creme:#F6EFE3; --menta:#8FDCC0;
+    --apagado:rgba(246,239,227,.66); --linha:rgba(246,239,227,.12); --escuro:#1d1606;
+    --fonte:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html { color-scheme:dark; }
+  body { margin:0; padding-bottom:calc(96px + env(safe-area-inset-bottom)); font:400 17px/1.45 var(--fonte); background:var(--fundo); color:var(--creme); -webkit-tap-highlight-color:transparent; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  [hidden] { display:none !important; }
+  :focus-visible { outline:3px solid var(--mostarda); outline-offset:2px; }
+  .ic { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* botões */
+  .redondo { display:grid; place-items:center; flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:var(--sup); color:var(--creme); transition:background .15s, transform .1s; }
+  .redondo:hover { background:var(--sup2); }
+  .redondo:active, .botao:active { transform:scale(.94); }
+  .redondo:disabled { opacity:.35; cursor:default; transform:none; }
+  .botao { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:0 20px; border:0; border-radius:999px; background:var(--sup); font-weight:700; transition:background .15s, transform .1s; }
+  .botao:hover { background:var(--sup2); }
+  .botao.forte { background:var(--mostarda); color:var(--escuro); }
+  .botao.forte:hover { background:#f7c25e; }
+
+  /* topo */
+  .topo { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 20px; padding-top:max(12px, env(safe-area-inset-top)); background:rgba(15,46,42,.94); backdrop-filter:blur(10px); }
+  .marca { flex:1; display:flex; align-items:center; gap:8px; margin:0; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; }
+  .marca .ic { width:26px; height:26px; color:var(--mostarda); }
+
+  main { max-width:760px; margin:0 auto; padding:4px 20px 24px; }
+  .chamada { margin:18px 0 18px; font-weight:800; font-size:clamp(2.2rem,9vw,3.6rem); line-height:.98; letter-spacing:-.04em; }
+  h2 { margin:22px 0 10px; font-weight:800; font-size:1.7rem; letter-spacing:-.03em; }
+
+  /* campos */
+  input, select, textarea { width:100%; min-height:52px; padding:12px 16px; border:2px solid transparent; border-radius:14px; background:var(--sup); font-size:1.05rem; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--mostarda); }
+  input::placeholder, textarea::placeholder { color:var(--apagado); }
+  .campo-busca { position:relative; }
+  .campo-busca .lupa { position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--apagado); pointer-events:none; }
+  #q { padding-left:50px; padding-right:58px; min-height:58px; border-radius:18px; }
+  #q::-webkit-search-cancel-button { display:none; }
+  #voz { position:absolute; right:7px; top:50%; transform:translateY(-50%); background:var(--fundo); }
+  #voz.ouvindo { background:var(--coral); color:#2a0d06; animation:pulso 1.2s ease-in-out infinite; }
+  @keyframes pulso { 50% { box-shadow:0 0 0 10px rgba(255,122,92,.22); } }
+
+  /* faixa da fila na tela inicial */
+  #faixaFila { display:flex; align-items:center; gap:12px; margin-top:14px; padding:10px 10px 10px 18px; border-radius:20px; background:var(--mostarda); color:var(--escuro); }
+  #faixaFila p { flex:1; min-width:0; margin:0; line-height:1.25; }
+  #faixaFila b { display:block; font-weight:800; }
+  #faixaFila span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #faixaFila .botao { background:var(--escuro); color:var(--mostarda); }
+
+  /* categorias */
+  .chips { display:flex; gap:8px; margin:16px -20px 4px; padding:2px 20px 10px; overflow-x:auto; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chip { flex:none; min-height:40px; padding:0 16px; border:2px solid var(--linha); border-radius:999px; background:none; font-weight:600; white-space:nowrap; transition:background .15s, color .15s, border-color .15s; }
+  .chip:hover { border-color:var(--apagado); }
+  .chip[aria-pressed=true] { background:var(--creme); border-color:var(--creme); color:var(--fundo); }
+
+  /* listas */
+  .lista { list-style:none; margin:0; padding:0; }
+  .item { display:flex; align-items:center; gap:4px; min-height:72px; padding:8px 0; border-bottom:1px solid var(--linha); }
+  .principal { flex:1; min-width:0; display:flex; align-items:center; gap:14px; padding:4px 0; border:0; background:none; text-align:left; }
+  .disco { display:grid; place-items:center; flex:none; width:50px; height:50px; border-radius:50%; background:var(--sup); color:var(--mostarda); transition:background .15s, color .15s, transform .1s; }
+  .principal:hover .disco { background:var(--mostarda); color:var(--escuro); }
+  .principal:active .disco { transform:scale(.9); }
+  .textos { flex:1; min-width:0; }
+  .textos b { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; font-size:1.08rem; }
+  .textos small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--apagado); font-size:.9rem; }
+  .cod { margin-left:6px; opacity:.75; }
+  .etiqueta { margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; vertical-align:2px; }
+  .pos { flex:none; width:44px; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; color:var(--apagado); font-variant-numeric:tabular-nums; }
+  .pos.podio { color:var(--mostarda); }
+  .placar { flex:none; margin-left:8px; font-weight:800; font-size:2rem; letter-spacing:-.04em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
+  .mini { display:grid; place-items:center; flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:none; color:var(--apagado); transition:color .15s, background .15s; }
+  .mini:hover { color:var(--creme); background:var(--sup); }
+  .mini[aria-pressed=true] { color:var(--coral); }
+  .mini[aria-pressed=true] .ic { fill:currentColor; }
+  .vazio { padding:44px 12px; text-align:center; color:var(--apagado); }
+  .vazio .botao { margin-top:14px; color:var(--creme); }
+  .vazio .botao.forte { color:var(--escuro); }
+  .rodape-lista { margin:18px 0 0; }
+
+  /* formulários */
+  .formulario { display:grid; gap:18px; }
+  label { display:grid; gap:6px; font-weight:700; }
+  label small { font-weight:400; color:var(--apagado); }
+  input[type=file] { padding:10px; }
+  input[type=file]::file-selector-button { margin-right:12px; padding:8px 16px; border:0; border-radius:999px; background:var(--mostarda); color:var(--escuro); font-weight:700; cursor:pointer; }
+  .dica { color:var(--apagado); font-size:.93rem; }
+  code { padding:1px 6px; border-radius:6px; background:var(--sup); font-size:.9em; }
+  .linha-botoes { display:flex; flex-wrap:wrap; gap:10px; }
+  .linha-pedido { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
+  .linha-pedido input:first-child { grid-column:1 / -1; }
+  .linha-pedido .botao { grid-column:1 / -1; }
+  @media (min-width:640px) { .linha-pedido { grid-template-columns:2fr 2fr 1.4fr auto; } .linha-pedido input:first-child, .linha-pedido .botao { grid-column:auto; } }
+
+  /* barra de baixo */
+  #barraBaixo { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(15,46,42,.94); backdrop-filter:blur(12px); border-top:1px solid var(--linha); }
+  #barraBaixo button { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:62px; padding:6px 4px; border:0; border-radius:14px; background:none; color:var(--apagado); font-size:.76rem; font-weight:700; }
+  #barraBaixo button.ativo { color:var(--mostarda); }
+  #barraBaixo button.ativo .ic { stroke-width:2.4; }
+  .selo { position:absolute; top:0; right:8px; min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; line-height:19px; }
+
+  /* janelas (diálogos) */
+  dialog { width:min(520px,100%); max-width:100%; margin:auto auto 0; padding:0; border:0; border-radius:26px 26px 0 0; background:var(--sup); color:var(--creme); }
+  @media (min-width:640px) { dialog { margin:auto; border-radius:26px; } }
+  dialog::backdrop { background:rgba(5,18,16,.72); }
+  dialog[open] { animation:subir .22s ease-out; }
+  @keyframes subir { from { transform:translateY(28px); opacity:0; } }
+  .dentro { padding:24px 20px calc(20px + env(safe-area-inset-bottom)); }
+  dialog h3 { margin:0 0 4px; font-weight:800; font-size:1.5rem; letter-spacing:-.03em; }
+  dialog input, dialog textarea { background:var(--fundo); }
+  .marcar-feita { min-height:1.45em; margin:14px 0 0; color:var(--apagado); }
+  .marcar-agora { margin:6px 0 18px; font-weight:800; font-size:clamp(1.6rem,6vw,2.4rem); line-height:1.1; letter-spacing:-.03em; color:var(--mostarda); }
+  #barraMarcar { height:6px; margin-bottom:18px; border-radius:3px; background:rgba(246,239,227,.15); overflow:hidden; }
+  #progMarcar { width:0; height:100%; background:var(--mostarda); }
+  .marcar-botao { width:100%; min-height:88px; font-size:1.5rem; }
+  dialog .chip { border-color:rgba(246,239,227,.2); }
+  dialog ul { padding-left:20px; } dialog li { margin-bottom:10px; }
+  .recentes { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
+  .botoes { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .botoes .botao:not(.forte) { background:var(--fundo); }
+  .acao { display:flex; align-items:center; gap:14px; width:100%; min-height:56px; padding:0 14px; border:0; border-radius:16px; background:none; font-weight:700; text-align:left; }
+  .acao:hover { background:var(--sup2); }
+  .acao.perigo { color:var(--coral); }
+
+  /* aviso rápido */
+  #aviso { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); z-index:30; max-width:calc(100% - 32px); padding:12px 20px; border-radius:999px; background:var(--menta); color:#0b2620; font-weight:700; text-align:center; opacity:0; transform:translate(-50%,16px); transition:opacity .2s, transform .2s; pointer-events:none; }
+  #aviso.ver { opacity:1; transform:translate(-50%,0); }
+  #aviso.erro { background:var(--coral); color:#2a0d06; }
+  #palco:not([hidden]) ~ #aviso { top:calc(16px + env(safe-area-inset-top)); bottom:auto; transform:translate(-50%,-16px); }
+  #palco:not([hidden]) ~ #aviso.ver { transform:translate(-50%,0); }
+
+  /* palco */
+  #palco { position:fixed; inset:0; z-index:5; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; background:var(--fundo); --luz:.15; }
+  #palco::before { content:""; position:absolute; left:50%; top:46%; width:min(135vmin,1300px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle, rgba(242,179,61,.5) 0%, rgba(242,179,61,.14) 34%, rgba(242,179,61,0) 64%); opacity:calc(.3 + var(--luz) * .7); transform:translate(-50%,-50%) scale(calc(.72 + var(--luz) * .5)); pointer-events:none; }
+  .palco-topo, .palco-centro, .dock { position:relative; }
+  .palco-topo { display:flex; align-items:flex-start; gap:12px; padding:18px 20px; padding-top:max(18px, env(safe-area-inset-top)); }
+  .palco-topo > div { flex:1; min-width:0; }
+  #pTitulo { margin:0; font-weight:800; font-size:clamp(1.25rem,3vw,1.9rem); letter-spacing:-.03em; line-height:1.1; }
+  #pQuem { margin:4px 0 0; color:var(--apagado); }
+  #proxInfo { display:inline-block; margin-top:10px; padding:4px 12px; border-radius:999px; background:rgba(246,239,227,.1); font-size:.86rem; }
+  .palco-centro { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:0; padding:0 24px; text-align:center; }
+  #player { max-width:100%; max-height:62vh; border-radius:18px; background:#000; }
+  #letra { display:flex; flex-direction:column; gap:20px; max-width:1100px; }
+  .linha { font-weight:800; line-height:1.04; letter-spacing:-.035em; text-wrap:balance; }
+  .linha.atual { font-size:clamp(2.3rem,7.2vw,6rem); color:transparent; background:linear-gradient(90deg, var(--mostarda) var(--p,0%), var(--creme) var(--p,0%)); -webkit-background-clip:text; background-clip:text; }
+  #letra.vez-b .linha.atual { background-image:linear-gradient(90deg, var(--coral) var(--p,0%), var(--creme) var(--p,0%)); }
+  #duelo { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  #duelo span { padding:6px 14px; border-radius:999px; background:rgba(246,239,227,.1); font-weight:700; font-variant-numeric:tabular-nums; transition:background .2s, color .2s; }
+  #duelo span.vez { background:var(--mostarda); color:var(--escuro); }
+  #duelo span#ladoB.vez { background:var(--coral); color:#2a0d06; }
+  #batalhaBtn { margin-top:12px; }
+  .linha.prox { font-size:clamp(1.2rem,3.4vw,2.5rem); color:rgba(246,239,227,.36); }
+  .linha.espera { font-size:clamp(1.4rem,4vw,2.6rem); color:var(--apagado); }
+  .dock { display:grid; gap:16px; width:100%; max-width:720px; margin:0 auto; padding:0 20px calc(20px + env(safe-area-inset-bottom)); }
+  #barra { height:6px; border-radius:3px; background:rgba(246,239,227,.15); overflow:hidden; }
+  #prog { width:0; height:100%; background:var(--mostarda); }
+  .controles { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .tom { display:flex; align-items:center; gap:2px; padding:4px; border-radius:999px; background:var(--sup); }
+  .tom .redondo { width:36px; height:36px; background:none; }
+  .tom .redondo:hover { background:var(--sup2); }
+  .tom-valor { display:flex; flex-direction:column; align-items:center; width:44px; line-height:1.05; }
+  .tom-valor small { color:var(--apagado); font-size:.68rem; font-weight:700; }
+  #tomVal { font-weight:800; font-variant-numeric:tabular-nums; }
+  .grande { width:64px; height:64px; background:var(--mostarda); color:var(--escuro); }
+  .grande:hover { background:#f7c25e; }
+  .grande .ic { width:30px; height:30px; }
+  #mic[aria-pressed=false] { color:var(--apagado); }
+  #mic[aria-pressed=true] { background:var(--coral); color:#2a0d06; }
+
+  /* nota no fim */
+  #nota { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; background:rgba(15,46,42,.95); }
+  #notaCantor { margin:0; font-weight:700; font-size:1.3rem; }
+  #notaNum { font-weight:800; font-size:clamp(7rem,26vw,14rem); line-height:.9; letter-spacing:-.06em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
+  #notaDetalhe { margin:4px 0 0; color:var(--apagado); font-variant-numeric:tabular-nums; }
+  #notaMsg { margin:6px 0 0; font-size:1.35rem; font-weight:700; }
+  #notaProx { margin:0 0 18px; color:var(--apagado); }
+
+  @media (min-width:900px) { body { font-size:18px; } .chamada { margin-top:28px; }
+    .dock { max-width:860px; } .dock .redondo { width:56px; height:56px; } .dock .grande { width:78px; height:78px; } .tom .redondo { width:44px; height:44px; } .tom-valor { width:56px; font-size:1.2rem; } }
+  @media (prefers-reduced-motion:reduce) { *, *::before { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5.5l9 6.5-9 6.5zM16 5.5h2.6v13H16z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h13M4 12h13M4 18h8"/><path fill="currentColor" d="M16 15v6l5-3z"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4v3h-4z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-echo" viewBox="0 0 24 24"><path d="M8.5 8.5a5 5 0 0 0 0 7M5.5 5.5a9 9 0 0 0 0 13M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+</defs></svg>
+
+<header class="topo">
+  <p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Cantoria</p>
+  <button class="botao" id="instalar" hidden>Instalar app</button>
+  <button class="redondo" id="tvTopo" title="Enviar para a TV" aria-label="Enviar para a TV"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg></button>
+  <button class="botao forte" data-aba="adicionar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
+</header>
+
+<main>
+  <section id="catalogo">
+    <h1 class="chamada">Quem canta agora?</h1>
+    <div class="campo-busca">
+      <svg class="ic lupa" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Música, artista ou número" autocomplete="off" aria-label="Buscar música">
+      <button class="redondo" id="voz" type="button" title="Buscar falando" aria-label="Buscar falando"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
+    </div>
+    <div id="faixaFila" hidden>
+      <p><b id="faixaTexto"></b><span id="faixaSub"></span></p>
+      <button class="botao" id="comecarFaixa"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar</button>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Categorias"></div>
+    <ul class="lista" id="lista"></ul>
+  </section>
+
+  <section id="fila" hidden>
+    <h2>Fila</h2>
+    <ol class="lista" id="listaFila"></ol>
+    <p class="rodape-lista"><button class="botao forte" id="comecar"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button></p>
+  </section>
+
+  <section id="historico" hidden>
+    <h2>Ranking</h2>
+    <ol class="lista" id="ranking"></ol>
+    <h2>Histórico</h2>
+    <ul class="lista" id="listaHist"></ul>
+    <p class="rodape-lista"><button class="botao" id="limparHist">Limpar histórico</button></p>
+  </section>
+
+  <section id="pedidos" hidden>
+    <h2>Pedidos</h2>
+    <p class="dica">Peça uma música que ainda não está no catálogo. O pedido sai da lista sozinho quando uma música com o mesmo nome for adicionada.</p>
+    <form id="formPedido" class="linha-pedido">
+      <input name="titulo" placeholder="Música" required aria-label="Música">
+      <input name="artista" placeholder="Artista" aria-label="Artista">
+      <input name="quem" placeholder="Quem pediu" aria-label="Quem pediu">
+      <button class="botao forte">Pedir</button>
+    </form>
+    <ul class="lista" id="listaPedidos"></ul>
+  </section>
+
+  <section id="adicionar" hidden>
+    <h2>Adicionar música</h2>
+    <form id="form" class="formulario">
+      <label>Título <input name="titulo" required></label>
+      <label>Artista <input name="artista"></label>
+      <label>Categoria <select name="categoria"></select></label>
+      <label>Vídeo ou áudio <small>Vídeo de karaokê (MP4, com a letra na imagem) ou playback (MP3).</small>
+        <input name="audio" type="file" accept="video/*,audio/*" required></label>
+      <label>Letra <small>Opcional se o vídeo já mostra a letra. Cole a letra, uma linha por vez, e toque em Marcar a letra tocando. Também aceita letra pronta com tempos, como <code>[00:12.00]Primeira linha</code>.</small>
+        <textarea name="lrc" rows="7" placeholder="Primeira linha da música&#10;Segunda linha"></textarea></label>
+      <button type="button" class="botao" id="btnMarcar">Marcar a letra tocando</button>
+      <button class="botao forte">Salvar no catálogo</button>
+    </form>
+    <p class="dica">As músicas ficam salvas só neste navegador. Dá para achar letras prontas em arquivos .lrc na internet.</p>
+    <h2>Backup</h2>
+    <p class="dica">Guarde tudo num arquivo só (músicas, letras, melodias, favoritas, histórico e ranking) para levar a outro aparelho ou não perder nada. Ao restaurar, o app junta o backup com o que já existe aqui: nada é apagado.</p>
+    <div class="linha-botoes">
+      <button class="botao forte" id="salvarBackup">Salvar backup</button>
+      <button class="botao" id="restaurarBtn">Restaurar backup</button>
+    </div>
+    <input type="file" id="arquivoBackup" hidden>
+  </section>
+</main>
+
+<nav id="barraBaixo" aria-label="Telas">
+  <button data-aba="catalogo" data-ir="inicio" class="ativo"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Início</button>
+  <button data-aba="fila"><svg class="ic" aria-hidden="true"><use href="#i-queue"/></svg>Fila<b class="selo" id="nFila" hidden></b></button>
+  <button data-aba="catalogo" data-ir="Favoritas"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Favoritas</button>
+  <button data-aba="historico"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>Ranking</button>
+  <button data-aba="pedidos"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Pedidos<b class="selo" id="nPed" hidden></b></button>
+</nav>
+
+<div id="palco" hidden>
+  <div class="palco-topo">
+    <div>
+      <p id="pTitulo"></p>
+      <p id="pQuem"></p>
+      <div id="duelo" hidden><span id="ladoA"></span><span id="ladoB"></span></div>
+      <span id="proxInfo"></span>
+    </div>
+    <button class="redondo" id="sair" title="Sair do palco" aria-label="Sair do palco"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="palco-centro">
+    <video id="player" playsinline hidden></video>
+    <div id="letra" aria-live="off"></div>
+  </div>
+  <div class="dock">
+    <div id="barra"><div id="prog"></div></div>
+    <div class="controles">
+      <button class="redondo" id="mic" aria-pressed="false" aria-label="Ligar microfone" title="Ligar microfone"><svg class="ic" aria-hidden="true"><use href="#i-mic-off"/></svg></button>
+      <div class="tom" role="group" aria-label="Tom">
+        <button class="redondo" id="tomMenos" title="Baixar o tom" aria-label="Baixar o tom"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+        <span class="tom-valor"><small>tom</small><span id="tomVal" aria-live="polite">0</span></span>
+        <button class="redondo" id="tomMais" title="Subir o tom" aria-label="Subir o tom"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      </div>
+      <button class="redondo grande" id="pausa" aria-label="Pausar" title="Pausar"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button class="redondo" id="proxima" aria-label="Próxima música" title="Próxima música"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button class="redondo" id="maisPalco" aria-label="Mais opções" title="Eco, tela cheia e TV"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </div>
+  </div>
+  <div id="nota" hidden>
+    <p id="notaCantor"></p>
+    <div id="notaNum"></div>
+    <p id="notaDetalhe"></p>
+    <p id="notaMsg"></p>
+    <p id="notaProx"></p>
+    <button class="botao" id="notaFechar">Voltar ao início</button>
+  </div>
+</div>
+
+<dialog id="dlgCantor" aria-labelledby="dlgCantorTitulo"><form class="dentro" id="formCantor">
+  <h3 id="dlgCantorTitulo">Quem vai cantar?</h3>
+  <p class="dica" id="dlgCantorMusica"></p>
+  <input id="nomeCantor" placeholder="Nome de quem vai cantar" autocomplete="off" aria-label="Nome de quem vai cantar">
+  <button type="button" class="botao" id="batalhaBtn">Batalha com outra pessoa</button>
+  <div id="batalha" hidden>
+    <p class="dica">Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.</p>
+    <input id="nomeCantor2" placeholder="Nome de quem vai disputar" autocomplete="off" aria-label="Nome de quem vai disputar">
+  </div>
+  <div class="recentes" id="recentes"></div>
+  <div class="botoes">
+    <button type="button" class="botao" data-fechar>Cancelar</button>
+    <button class="botao forte" id="btnCantor">Cantar agora</button>
+  </div>
+</form></dialog>
+
+<dialog id="dlgFolha" aria-labelledby="folhaTitulo"><div class="dentro">
+  <h3 id="folhaTitulo"></h3>
+  <div id="folhaAcoes"></div>
+  <div class="botoes"><button class="botao" data-fechar>Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgMarcar" aria-labelledby="marcarTitulo"><div class="dentro">
+  <h3 id="marcarTitulo">Marcar a letra</h3>
+  <div id="marcarPasso1">
+    <p class="dica">Cole a letra com uma linha por vez, do jeito que ela deve aparecer na tela. Depois a música toca e você aperta Marcar sempre que uma linha começar a ser cantada.</p>
+    <textarea id="marcarTexto" rows="8" placeholder="Primeira linha da música&#10;Segunda linha" aria-label="Letra da música"></textarea>
+    <div class="botoes"><button type="button" class="botao" data-fechar>Cancelar</button><button type="button" class="botao forte" id="marcarComecar">Tocar e marcar</button></div>
+  </div>
+  <div id="marcarPasso2" hidden>
+    <p class="dica" id="marcarConta"></p>
+    <p class="marcar-feita" id="marcarAnterior"></p>
+    <p class="marcar-agora" id="marcarAgora" aria-live="polite"></p>
+    <div id="barraMarcar"><div id="progMarcar"></div></div>
+    <button type="button" class="botao forte marcar-botao" id="marcarLinha">Marcar</button>
+    <p class="dica">No computador, a barra de espaço também marca.</p>
+    <div class="botoes"><button type="button" class="botao" id="marcarVoltar">Voltar uma linha</button><button type="button" class="botao" data-fechar>Cancelar</button></div>
+  </div>
+</div></dialog>
+
+<dialog id="dlgTv"aria-labelledby="tvTitulo"><div class="dentro">
+  <h3 id="tvTitulo">Cantar na TV</h3>
+  <p class="dica">Não encontrei a TV como segunda tela deste computador. Ligue a TV de um dos jeitos abaixo; assim vão juntos o vídeo, a letra, o tom e a nota.</p>
+  <ul>
+    <li><b>Cabo HDMI:</b> ligue o computador na TV em modo "estender". Aí o botão de TV leva o karaokê para ela com um clique.</li>
+    <li><b>Chromecast ou Google TV (no Chrome):</b> menu ⋮, Transmitir, salvar e compartilhar, Transmitir…, em Fontes escolha Transmitir guia e depois a TV.</li>
+    <li><b>Apple TV ou TV com AirPlay:</b> Central de Controle, Espelhamento de Tela (Mac) ou Espelhar Tela (iPhone e iPad).</li>
+  </ul>
+  <p class="dica">Depois toque em Tela cheia. Deixe o microfone perto de você.</p>
+  <div class="botoes"><button class="botao" data-fechar>Fechar</button><button class="botao forte" id="tvCheia">Tela cheia</button></div>
+</div></dialog>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<script>
+// ---------- Músicas de demonstração (domínio público, melodia sintetizada) ----------
+const DEMOS = [
+  { codigo:'10001', titulo:'Ciranda, Cirandinha', artista:'Cantiga popular (demo)', categoria:'Infantil', bpm:132, demo:[
+    ['Ciranda, cirandinha',      'C5 C5 A4 C5 C5 A4 G4:2'],
+    ['Vamos todos cirandar',     'G4 G4 A4 A4 G4 F4 E4:2'],
+    ['Vamos dar a meia-volta',   'E4 E4 F4 F4 G4 G4 A4 G4'],
+    ['Volta e meia vamos dar',   'C5 B4 A4 G4 F4 E4 D4 C4:2'] ] },
+  { codigo:'10002', titulo:'Marcha, Soldado', artista:'Cantiga popular (demo)', categoria:'Infantil', bpm:120, demo:[
+    ['Marcha, soldado',          'G4 E4 G4 E4 C4:2'],
+    ['Cabeça de papel',          'D4 D4 E4 F4 G4 E4:2'],
+    ['Se não marchar direito',   'G4 G4 A4 G4 F4 E4 D4'],
+    ['Vai preso no quartel',     'E4 F4 E4 D4 D4 C4:2'] ] },
+];
+
+// ---------- Utilidades ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const ler = (chave, padrao) => { try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; } };
+const gravar = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch {} };
+let tAviso;
+function avisar(msg, erro = false) {
+  const a = $('#aviso'); a.textContent = msg; a.className = 'ver' + (erro ? ' erro' : '');
+  clearTimeout(tAviso); tAviso = setTimeout(() => a.className = erro ? 'erro' : '', 2800);
+}
+
+const CATS = ['Premium de Músicas','Sertanejo','Modão e Clássicos','Gospel','Gospel Premium','Forró e Piseiro','Pagode','Infantil','Internacional','Outros'];
+const TOP = 'Top 30', NOVAS = 'Novas', FAV = 'Favoritas';
+$('select[name=categoria]').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+const favs = new Set(ler('favs', []));
+const salvarFavs = () => gravar('favs', [...favs]);
+const vezes = ler('vezes', {}); // quantas vezes cada música foi cantada
+const nova = m => m.criada > Date.now() - 30 * 864e5; // adicionada nos últimos 30 dias
+let cat = Object.keys(vezes).length ? TOP : 'Todas';
+let ultimoCantor = ler('ultimoCantor', '');
+
+function parseLRC(txt) {
+  const linhas = [];
+  for (const l of txt.split(/\r?\n/)) {
+    const tempos = [...l.matchAll(/\[(\d+):(\d+(?:[.,]\d+)?)\]/g)];
+    const texto = l.replace(/\[[^\]]*\]/g, '').trim();
+    for (const m of tempos) linhas.push({ t: +m[1] * 60 + parseFloat(m[2].replace(',', '.')), texto });
+  }
+  return linhas.sort((a, b) => a.t - b.t);
+}
+console.assert(JSON.stringify(parseLRC('[00:01.50]a\n[ti:x]\n[01:02]b')) === '[{"t":1.5,"texto":"a"},{"t":62,"texto":"b"}]', 'parseLRC');
+const paraLRC = letra => letra.map(l => `[${String(Math.floor(l.t / 60)).padStart(2, '0')}:${(l.t % 60).toFixed(2).padStart(5, '0')}]${l.texto}`).join('\n');
+console.assert(JSON.stringify(parseLRC(paraLRC([{ t: 1.5, texto: 'a' }, { t: 62, texto: 'b' }]))) === '[{"t":1.5,"texto":"a"},{"t":62,"texto":"b"}]', 'paraLRC');
+function baixar(blob, nome) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nome.replace(/[\\/:*?"<>|]/g, ''); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function baixarMusica(m) {
+  const nome = `${m.titulo} - ${m.artista}`, ext = m.audio.name?.includes('.') ? m.audio.name.split('.').pop() : (m.audio.type.split('/')[1] || 'bin');
+  baixar(m.audio, `${nome}.${ext}`);
+  if (m.letra?.length) baixar(new Blob([paraLRC(m.letra)], { type: 'text/plain' }), `${nome}.lrc`);
+}
+
+// busca tolerante: ignora acento, maiúscula, pontuação e ordem das palavras (ajuda muito na busca por voz)
+const semAcento = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const combina = (texto, q) => q.split(' ').every(p => texto.includes(p));
+console.assert(semAcento('Forró, CORAÇÃO!') === 'forro coracao' && combina(semAcento('Marcha, Soldado'), semAcento('soldado marcha.')), 'busca');
+
+// ---------- Janelas ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fechar]'); if (b) b.closest('dialog').close();
+  if (e.target.tagName === 'DIALOG') e.target.close(); // toque fora da janela fecha
+});
+function folha(titulo, acoes) { // menu de opções que sobe de baixo
+  $('#folhaTitulo').textContent = titulo;
+  $('#folhaAcoes').innerHTML = acoes.map((a, i) => `<button class="acao ${a.perigo ? 'perigo' : ''}" data-i="${i}">${ic(a.icone)}<span>${esc(a.rotulo)}</span></button>`).join('');
+  $('#folhaAcoes').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; $('#dlgFolha').close(); acoes[b.dataset.i].fn(); };
+  $('#dlgFolha').showModal();
+}
+
+// ---------- Marcar a letra tocando (gera os tempos de cada linha) ----------
+const linhasDaLetra = t => t.split(/\r?\n/).map(l => l.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean);
+console.assert(linhasDaLetra('[00:01.00]Oi\n\n  Tchau \n[ti:x]').join('|') === 'Oi|Tchau', 'linhasDaLetra');
+const ATRASO = 0.2; // a pessoa toca um pouco depois de ouvir a linha começar; adianta cada marca
+let marcacao = null;
+function abrirMarcar(arquivo, texto, pronto) {
+  marcacao = { arquivo, pronto };
+  $('#marcarTexto').value = texto;
+  $('#marcarPasso1').hidden = false; $('#marcarPasso2').hidden = true;
+  $('#dlgMarcar').showModal();
+}
+function mostrarMarcar() {
+  const { linhas, tempos } = marcacao, i = tempos.length;
+  $('#marcarConta').textContent = `Linha ${i + 1} de ${linhas.length}`;
+  $('#marcarAnterior').textContent = linhas[i - 1] ? `Marcada: ${linhas[i - 1]}` : 'Aperte Marcar quando esta linha começar:';
+  $('#marcarAgora').textContent = linhas[i];
+}
+$('#marcarComecar').onclick = () => {
+  const linhas = linhasDaLetra($('#marcarTexto').value);
+  if (!linhas.length) return avisar('Cole a letra primeiro, uma linha por vez.', true);
+  const m = marcacao, audio = new Audio(URL.createObjectURL(m.arquivo));
+  Object.assign(m, { linhas, tempos: [], audio });
+  audio.ontimeupdate = () => $('#progMarcar').style.width = audio.currentTime / (audio.duration || 1) * 100 + '%';
+  audio.onended = () => avisar(`A música acabou com ${linhas.length - m.tempos.length} linha(s) sem marcar. Volte uma linha ou tire linhas da letra.`, true);
+  audio.play();
+  $('#marcarPasso1').hidden = true; $('#marcarPasso2').hidden = false;
+  mostrarMarcar(); $('#marcarLinha').focus();
+};
+function marcarLinha() {
+  const m = marcacao; if (!m?.audio) return;
+  m.tempos.push(Math.max(0, m.audio.currentTime - ATRASO));
+  if (m.tempos.length < m.linhas.length) return mostrarMarcar();
+  $('#dlgMarcar').close();
+  m.pronto(m.linhas.map((texto, i) => ({ t: +m.tempos[i].toFixed(2), texto })));
+}
+$('#marcarLinha').onclick = marcarLinha;
+$('#marcarVoltar').onclick = () => { // desfaz a última marca e volta a música 3 s antes dela
+  const m = marcacao, t = m.tempos.pop() ?? m.audio.currentTime;
+  m.audio.currentTime = Math.max(0, t - 3); m.audio.play(); mostrarMarcar();
+};
+$('#dlgMarcar').addEventListener('keydown', e => { // espaço marca (e não aperta o botão que estiver com foco)
+  if (e.code !== 'Space' || $('#marcarPasso2').hidden) return;
+  e.preventDefault(); if (!e.repeat) marcarLinha();
+});
+$('#dlgMarcar').addEventListener('keyup', e => { if (e.code === 'Space' && !$('#marcarPasso2').hidden) e.preventDefault(); });
+$('#dlgMarcar').addEventListener('close', () => {
+  if (marcacao?.audio) { marcacao.audio.pause(); URL.revokeObjectURL(marcacao.audio.src); }
+  marcacao = null;
+});
+
+// ---------- Quem vai cantar ----------
+let pendente = null;
+const nomesRecentes = () => [...new Set([...fila, ...historico].flatMap(x => [x.cantor, x.cantor2]).map(n => (n || '').trim()).filter(Boolean))].slice(0, 8);
+const quem = it => it.cantor2 ? `${it.cantor} × ${it.cantor2}` : (it.cantor || 'sem nome');
+let campoNome = '#nomeCantor';
+function pedirCantor(m, acao) {
+  pendente = { m, acao };
+  $('#dlgCantorMusica').textContent = m.titulo;
+  $('#nomeCantor').value = ultimoCantor;
+  $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#btnCantor').textContent = acao === 'cantar' ? 'Cantar agora' : 'Pôr na fila';
+  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = false; campoNome = '#nomeCantor';
+  $('#dlgCantor').showModal(); $('#nomeCantor').select();
+}
+$('#batalhaBtn').onclick = () => { $('#batalha').hidden = false; $('#batalhaBtn').hidden = true; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus(); };
+$('#nomeCantor').onfocus = () => campoNome = '#nomeCantor';
+$('#nomeCantor2').onfocus = () => campoNome = '#nomeCantor2';
+function confirmarCantor() {
+  const cantor = $('#nomeCantor').value.trim(), cantor2 = $('#batalha').hidden ? '' : $('#nomeCantor2').value.trim(), { m, acao } = pendente;
+  if (!$('#batalha').hidden) {
+    if (!cantor || !cantor2) return avisar('Escreva o nome das duas pessoas da batalha.', true);
+    if (!m.demo && !m.letra?.length) return avisar('A batalha alterna as linhas da letra, e esta música ainda não tem. Use Marcar a letra tocando no ⋯.', true);
+  }
+  ultimoCantor = cantor; gravar('ultimoCantor', cantor);
+  $('#dlgCantor').close();
+  const item = cantor2 ? { m, cantor, cantor2 } : { m, cantor };
+  if (acao === 'cantar') { fila.unshift(item); tocarFila(); }
+  else { fila.push(item); renderFila(); avisar(`${m.titulo} entrou na fila`); }
+}
+$('#formCantor').onsubmit = e => { e.preventDefault(); confirmarCantor(); };
+$('#recentes').onclick = e => { // toque no nome: preenche; fora da batalha já começa
+  const n = e.target.dataset.nome; if (!n) return;
+  $(campoNome).value = n;
+  if ($('#batalha').hidden) confirmarCantor();
+  else if (campoNome === '#nomeCantor') { campoNome = '#nomeCantor2'; $('#nomeCantor2').focus(); }
+};
+
+// ---------- Histórico e ranking ----------
+let historico = ler('historico', []);
+function salvarHist() { gravar('historico', historico); renderHist(); }
+const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// ranking: maior nota de cada cantor; desempate pela média e depois por quem cantou mais
+function ranking(lista = historico) {
+  const por = {};
+  for (const h of lista) {
+    const nome = (h.cantor || '').trim();
+    if (!nome || h.nota == null) continue; // sem nome ou sem microfone não entra
+    const r = por[nome.toLowerCase()] ??= { nome, melhor: -1, musica: '', soma: 0, n: 0 };
+    if (h.nota > r.melhor) { r.melhor = h.nota; r.musica = h.titulo; }
+    r.soma += h.nota; r.n++;
+  }
+  return Object.values(por).map(r => ({ ...r, media: Math.round(r.soma / r.n) }))
+    .sort((a, b) => b.melhor - a.melhor || b.media - a.media || b.n - a.n);
+}
+console.assert(ranking([{ cantor: 'Ana', nota: 80, titulo: 'A' }, { cantor: 'ana ', nota: 95, titulo: 'B' }, { cantor: 'Beto', nota: 95, titulo: 'C' }, { cantor: 'Beto', nota: 40 }, { cantor: '', nota: 100 }, { cantor: 'Cris', nota: null }])
+  .map(r => `${r.nome}:${r.melhor}:${r.musica}:${r.media}:${r.n}`).join() === 'Ana:95:B:88:2,Beto:95:C:68:2', 'ranking');
+function renderHist() {
+  const rk = ranking();
+  $('#ranking').innerHTML = rk.length ? rk.map((r, i) => `
+    <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span>
+      <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small></span>
+      <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
+    : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
+  $('#listaHist').innerHTML = historico.length ? historico.map((h, i) => `
+    <li class="item"><span class="pos" title="Nota">${h.nota ?? '–'}</span>
+      <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}, ${quando(h.quando)}</small></span>
+      ${catalogo.some(m => m.codigo === h.codigo) ? `<button class="mini" data-denovo="${i}" title="Cantar de novo" aria-label="Cantar ${esc(h.titulo)} de novo">${ic('play')}</button>` : ''}</li>`).join('')
+    : '<li class="vazio">Nenhuma música cantada até o fim ainda. Quando uma terminar, ela aparece aqui com a nota.</li>';
+  $('#limparHist').hidden = !historico.length;
+}
+$('#listaHist').onclick = e => {
+  const h = historico[e.target.closest('[data-denovo]')?.dataset.denovo]; if (!h) return;
+  fila.unshift({ m: catalogo.find(m => m.codigo === h.codigo), cantor: h.cantor }); tocarFila();
+};
+$('#limparHist').onclick = () => { if (confirm('Apagar todo o histórico e o ranking? Isso não dá para desfazer.')) { historico = []; salvarHist(); avisar('Histórico apagado'); } };
+
+// ---------- Pedidos de música ----------
+let pedidos = ler('pedidos', []);
+function salvarPedidos() { gravar('pedidos', pedidos); renderPedidos(); }
+function renderPedidos() {
+  $('#nPed').textContent = pedidos.length; $('#nPed').hidden = !pedidos.length;
+  $('#listaPedidos').innerHTML = pedidos.length ? pedidos.map((p, i) => `
+    <li class="item"><span class="textos"><b>${esc(p.titulo)}</b><small>${esc(p.artista || 'Artista não informado')}, pedido por ${esc(p.quem || 'alguém')}</small></span>
+      <button class="botao" data-add="${i}">Adicionar</button>
+      <button class="mini" data-del="${i}" title="Tirar o pedido" aria-label="Tirar o pedido de ${esc(p.titulo)}">${ic('close')}</button></li>`).join('')
+    : '<li class="vazio">Nenhum pedido por enquanto.</li>';
+}
+$('#formPedido').onsubmit = e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  pedidos.push({ titulo: f.get('titulo').trim(), artista: f.get('artista').trim(), quem: f.get('quem').trim() });
+  e.target.reset(); salvarPedidos(); avisar('Pedido anotado');
+};
+$('#listaPedidos').onclick = e => {
+  const { add, del } = e.target.closest('button')?.dataset ?? {};
+  if (del != null) { pedidos.splice(+del, 1); salvarPedidos(); }
+  if (add != null) {
+    const p = pedidos[+add], f = $('#form');
+    f.titulo.value = p.titulo; f.artista.value = p.artista;
+    abrirAba('adicionar');
+  }
+};
+
+// ---------- Busca por voz (reconhecimento de fala do próprio navegador) ----------
+const Reconhecedor = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ouvindo = null;
+if (!Reconhecedor) $('#voz').hidden = true; // ex.: Firefox não tem
+$('#voz').onclick = () => {
+  if (ouvindo) return ouvindo.stop();
+  cat = 'Todas'; abrirAba('catalogo'); // busca no catálogo inteiro
+  const r = ouvindo = new Reconhecedor();
+  r.lang = 'pt-BR'; r.interimResults = true;
+  $('#voz').classList.add('ouvindo'); $('#voz').setAttribute('aria-label', 'Parar de ouvir');
+  $('#q').placeholder = 'Pode falar…';
+  r.onresult = e => { $('#q').value = [...e.results].map(x => x[0].transcript).join('').replace(/[.!?]+$/, ''); render(); };
+  r.onerror = e => {
+    if (['not-allowed', 'service-not-allowed'].includes(e.error)) avisar('O navegador não deixou usar o microfone para a busca por voz.', true);
+    else if (e.error === 'network') avisar('A busca por voz precisa de internet.', true);
+  };
+  r.onend = () => {
+    ouvindo = null; $('#voz').classList.remove('ouvindo'); $('#voz').setAttribute('aria-label', 'Buscar falando');
+    $('#q').placeholder = 'Música, artista ou número';
+  };
+  r.start();
+};
+
+// ---------- Banco local (IndexedDB) para as músicas do usuário ----------
+const db = new Promise((ok, erro) => {
+  const r = indexedDB.open('canta-ai', 1); // nome antigo mantido para não perder as músicas já salvas
+  r.onupgradeneeded = () => r.result.createObjectStore('musicas', { keyPath: 'codigo' });
+  r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+});
+async function loja(modo, fn) {
+  const d = await db;
+  return new Promise((ok, erro) => {
+    const t = d.transaction('musicas', modo), req = fn(t.objectStore('musicas'));
+    t.oncomplete = () => ok(req.result); t.onerror = () => erro(t.error);
+  });
+}
+
+// ---------- Catálogo ----------
+let catalogo = [...DEMOS];
+async function carregar() {
+  render(); // mostra as demos já, mesmo se o banco local falhar
+  try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll())]; render(); }
+  catch (e) { console.warn('Banco local indisponível; só as demos aparecem.', e); }
+}
+function linhaMusica(m, i) {
+  const c = esc(m.codigo), fav = favs.has(m.codigo);
+  return `<li class="item">
+    ${cat === TOP ? `<span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}</span>` : ''}
+    <button class="principal" data-cantar="${c}" aria-label="Cantar ${esc(m.titulo)}">
+      <span class="disco">${ic('play')}</span>
+      <span class="textos"><b>${esc(m.titulo)}${nova(m) ? '<span class="etiqueta">nova</span>' : ''}</b>
+        <small>${esc(m.artista)}${cat === TOP ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small></span>
+    </button>
+    <button class="mini" data-fav="${c}" aria-pressed="${fav}" title="${fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'}" aria-label="Favorita">${ic('heart')}</button>
+    <button class="mini" data-fila="${c}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic('plus')}</button>
+    ${m.demo ? '' : `<button class="mini" data-mais="${c}" title="Mais opções" aria-label="Mais opções de ${esc(m.titulo)}">${ic('more')}</button>`}
+  </li>`;
+}
+function vazio(qBruto) {
+  if (qBruto) return `Nenhuma música com “${esc(qBruto)}”.<br><button class="botao forte" id="pedirBusca">Pedir essa música</button>`;
+  if (cat === TOP) return 'Ainda ninguém cantou por aqui. As músicas mais cantadas aparecem nesta lista.<br><button class="botao" data-cat="Todas">Ver todas as músicas</button>';
+  if (cat === FAV) return 'Nenhuma favorita ainda. Toque no coração de uma música para guardar aqui.';
+  if (cat === NOVAS) return 'Nenhuma música adicionada nos últimos 30 dias.<br><button class="botao" data-aba="adicionar">Adicionar música</button>';
+  return `Ainda não há músicas em ${esc(cat)}.<br><button class="botao" data-aba="adicionar">Adicionar música</button>`;
+}
+function render() {
+  renderHist(); // depende do catálogo (botão "cantar de novo")
+  const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
+  $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
+  let achadas = catalogo
+    .filter(m => cat === 'Todas' || (cat === TOP ? vezes[m.codigo] : cat === NOVAS ? nova(m) : cat === FAV ? favs.has(m.codigo) : m.categoria === cat))
+    .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
+  if (cat === TOP) achadas = achadas.sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 30);
+  $('#lista').innerHTML = achadas.length ? achadas.map(linhaMusica).join('') : `<li class="vazio">${vazio(qBruto)}</li>`;
+}
+$('#q').oninput = render;
+$('#q').onkeydown = e => { // digitou o número exato + Enter = canta na hora, como numa máquina de karaokê
+  const m = catalogo.find(m => m.codigo === $('#q').value.trim());
+  if (e.key === 'Enter' && m) pedirCantor(m, 'cantar');
+};
+$('#chips').onclick = e => { if (e.target.dataset.cat) { cat = e.target.dataset.cat; render(); syncBarra(); } };
+$('#lista').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.cat) { cat = d.cat; render(); return syncBarra(); }
+  if (d.aba) return abrirAba(d.aba);
+  if (b.id === 'pedirBusca') { $('#formPedido').titulo.value = $('#q').value.trim(); return abrirAba('pedidos'); }
+  const m = catalogo.find(x => x.codigo === (d.cantar || d.fila || d.fav || d.mais)); if (!m) return;
+  if (d.fav) { favs.has(m.codigo) ? favs.delete(m.codigo) : favs.add(m.codigo); salvarFavs(); return render(); }
+  if (d.cantar) return pedirCantor(m, 'cantar');
+  if (d.fila) return pedirCantor(m, 'fila');
+  if (d.mais) folha(m.titulo, [
+    { rotulo: m.melodia ? 'Regravar a melodia cantando' : 'Gravar a melodia cantando', icone: 'mic', fn: () => gravarMelodia(m) },
+    { rotulo: m.letra?.length ? 'Remarcar a letra' : 'Marcar a letra tocando', icone: 'note', fn: () =>
+      abrirMarcar(m.audio, (m.letra || []).map(l => l.texto).join('\n'), async letra => {
+        await loja('readwrite', s => s.put({ ...m, letra })); await carregar(); avisar('Letra salva');
+      }) },
+    { rotulo: 'Baixar arquivo', icone: 'download', fn: () => baixarMusica(m) },
+    { rotulo: 'Apagar do catálogo', icone: 'trash', perigo: true, fn: async () => {
+      if (!confirm(`Apagar "${m.titulo}" do catálogo? Isso não dá para desfazer.`)) return;
+      await loja('readwrite', s => s.delete(m.codigo)); await carregar(); avisar('Música apagada');
+    } },
+  ]);
+};
+
+// ---------- Telas ----------
+function syncBarra() {
+  const aba = [...document.querySelectorAll('main > section')].find(s => !s.hidden)?.id;
+  document.querySelectorAll('#barraBaixo button').forEach(b => b.classList.toggle('ativo',
+    b.dataset.aba === aba && (aba !== 'catalogo' || (b.dataset.ir === FAV) === (cat === FAV))));
+}
+function abrirAba(aba, ir) {
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== aba);
+  if (ir) { cat = ir === 'inicio' ? (Object.keys(vezes).length ? TOP : 'Todas') : ir; $('#q').value = ''; }
+  render(); syncBarra(); scrollTo(0, 0);
+}
+document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => abrirAba(b.dataset.aba, b.dataset.ir));
+
+// ---------- Fila ----------
+const fila = [];
+function renderFila() {
+  const p = fila[0];
+  $('#nFila').textContent = fila.length; $('#nFila').hidden = !fila.length;
+  $('#proxima').disabled = !p;
+  $('#proxInfo').textContent = p ? `Próxima: ${p.m.titulo}, com ${quem(p)}` : 'Fila vazia';
+  $('#faixaFila').hidden = !p;
+  if (p) { $('#faixaTexto').textContent = `${fila.length} na fila`; $('#faixaSub').textContent = `Primeiro: ${quem(p)}, ${p.m.titulo}`; }
+  $('#listaFila').innerHTML = fila.length ? fila.map((f, i) => `
+    <li class="item"><span class="pos">${i + 1}º</span>
+      <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span>
+      <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
+    : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
+  $('#comecar').hidden = !fila.length;
+}
+$('#listaFila').onclick = e => { const i = e.target.closest('[data-tirar]')?.dataset.tirar; if (i != null) { fila.splice(+i, 1); renderFila(); } };
+$('#comecar').onclick = $('#comecarFaixa').onclick = () => fila.length && tocarFila();
+
+// ---------- Adicionar música ----------
+$('#form').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const letra = parseLRC(f.get('lrc'));
+  const video = f.get('audio').type.startsWith('video');
+  if (!letra.length && linhasDaLetra(f.get('lrc')).length) return avisar('A letra ainda não tem os tempos. Toque em Marcar a letra tocando.', true);
+  if (!letra.length && !video) return avisar('Para áudio, é preciso a letra. Cole e toque em Marcar a letra tocando.', true);
+  const maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000));
+  await loja('readwrite', s => s.put({ codigo: String(maior + 1), titulo: f.get('titulo'), artista: f.get('artista') || 'Desconhecido', categoria: f.get('categoria'), criada: Date.now(), audio: f.get('audio'), letra }));
+  const titulo = f.get('titulo').trim().toLowerCase();
+  pedidos = pedidos.filter(p => p.titulo.toLowerCase() !== titulo); salvarPedidos();
+  e.target.reset(); await carregar();
+  avisar(`Música salva com o nº ${maior + 1}`);
+  abrirAba('catalogo', NOVAS);
+};
+
+$('#btnMarcar').onclick = () => {
+  const f = $('#form'), arquivo = f.audio.files[0];
+  if (!arquivo) return avisar('Escolha primeiro o vídeo ou áudio da música.', true);
+  abrirMarcar(arquivo, f.lrc.value, letra => { f.lrc.value = paraLRC(letra); avisar('Letra marcada. Agora é só salvar.'); });
+};
+
+// ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
+const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico'];
+async function salvarBackup() {
+  const musicas = await loja('readonly', s => s.getAll()), partes = [];
+  let pos = 0;
+  const lista = musicas.map(({ audio, ...resto }) => {
+    const a = { nome: audio.name || '', tipo: audio.type, inicio: pos, tamanho: audio.size };
+    pos += audio.size; partes.push(audio);
+    return { ...resto, audio: a };
+  });
+  const dados = Object.fromEntries(CHAVES.map(k => [k, ler(k, null)]));
+  const cab = new TextEncoder().encode(JSON.stringify({ app: 'cantoria', versao: 1, criado: Date.now(), dados, musicas: lista }));
+  const tam = new Uint8Array(4); new DataView(tam.buffer).setUint32(0, cab.length);
+  baixar(new Blob([new TextEncoder().encode('CNT1'), tam, cab, ...partes]), `cantoria-backup-${new Date().toISOString().slice(0, 10)}.cantoria`);
+  avisar(`Backup salvo com ${musicas.length} música${musicas.length === 1 ? '' : 's'} sua${musicas.length === 1 ? '' : 's'}.`);
+}
+// junta os dados do backup (b) com os do aparelho (a); mapa troca o número das músicas que mudaram de número
+function juntarDados(a, b, mapa) {
+  const cod = c => +c < 20000 ? c : (mapa[c] ?? null); // demos mantêm o número; música que não veio no backup é descartada
+  const cada = (o, fn) => Object.entries(o || {}).forEach(([c, v]) => { const n = cod(c); if (n) fn(n, v); });
+  const vezes = { ...(a.vezes || {}) }; cada(b.vezes, (c, v) => vezes[c] = Math.max(vezes[c] || 0, v));
+  const tons = { ...(a.tons || {}) }; cada(b.tons, (c, v) => { if (!(c in tons)) tons[c] = v; });
+  const favs = [...new Set([...(a.favs || []), ...(b.favs || []).map(cod).filter(Boolean)])];
+  const pedidos = [...(a.pedidos || [])];
+  for (const p of b.pedidos || []) if (!pedidos.some(x => x.titulo.toLowerCase() === p.titulo.toLowerCase())) pedidos.push(p);
+  const vistos = new Set((a.historico || []).map(h => h.quando + '|' + h.cantor));
+  const historico = [...(a.historico || []), ...(b.historico || []).filter(h => !vistos.has(h.quando + '|' + h.cantor)).map(h => ({ ...h, codigo: cod(h.codigo) }))]
+    .sort((x, y) => y.quando - x.quando).slice(0, 300);
+  return { favs, vezes, tons, pedidos, historico };
+}
+console.assert(JSON.stringify(juntarDados(
+  { favs: ['10001'], vezes: { 10001: 2 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }] },
+  { favs: ['20001'], vezes: { 10001: 5, 20001: 1, 20009: 3 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }, { quando: 2, cantor: 'B', codigo: '20001' }] },
+  { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}]}', 'juntarDados');
+async function restaurarBackup(arquivo) {
+  const ini = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
+  if (ini.length < 8 || new TextDecoder().decode(ini.slice(0, 4)) !== 'CNT1') return avisar('Este arquivo não é um backup do Cantoria.', true);
+  const tam = new DataView(ini.buffer).getUint32(4), base = 8 + tam;
+  const cab = JSON.parse(await arquivo.slice(8, base).text());
+  avisar('Restaurando o backup…');
+  const existentes = await loja('readonly', s => s.getAll()), mapa = {};
+  let maior = Math.max(20000, ...existentes.map(m => +m.codigo)), novas = 0;
+  for (const m of cab.musicas) {
+    const igual = existentes.find(e => semAcento(e.titulo) === semAcento(m.titulo) && semAcento(e.artista) === semAcento(m.artista));
+    if (igual) { // já existe aqui: mantém a do aparelho, só completa letra e melodia que faltarem
+      mapa[m.codigo] = igual.codigo;
+      if ((!igual.letra?.length && m.letra?.length) || (!igual.melodia && m.melodia))
+        await loja('readwrite', s => s.put({ ...igual, letra: igual.letra?.length ? igual.letra : m.letra, melodia: igual.melodia || m.melodia }));
+      continue;
+    }
+    const codigo = existentes.some(e => e.codigo === m.codigo) ? String(++maior) : m.codigo; // número já usado aqui: ganha um novo
+    maior = Math.max(maior, +codigo);
+    const a = m.audio, audio = new File([arquivo.slice(base + a.inicio, base + a.inicio + a.tamanho)], a.nome || 'musica', { type: a.tipo });
+    await loja('readwrite', s => s.put({ ...m, codigo, audio }));
+    existentes.push({ ...m, codigo }); mapa[m.codigo] = codigo; novas++;
+  }
+  const j = juntarDados(Object.fromEntries(CHAVES.map(k => [k, ler(k, null)])), cab.dados || {}, mapa);
+  favs.clear(); j.favs.forEach(c => favs.add(c)); salvarFavs();
+  Object.assign(vezes, j.vezes); gravar('vezes', vezes);
+  Object.assign(tons, j.tons); gravar('tons', tons);
+  pedidos = j.pedidos; salvarPedidos();
+  historico = j.historico; salvarHist();
+  await carregar();
+  const iguais = cab.musicas.length - novas;
+  avisar(`Backup restaurado: ${novas} música${novas === 1 ? '' : 's'} nova${novas === 1 ? '' : 's'}${iguais ? `, ${iguais} já estava${iguais === 1 ? '' : 'm'} aqui` : ''}.`);
+}
+$('#salvarBackup').onclick = () => salvarBackup().catch(() => avisar('Não consegui salvar o backup.', true));
+$('#restaurarBtn').onclick = () => $('#arquivoBackup').click();
+$('#arquivoBackup').onchange = e => {
+  const arq = e.target.files[0]; e.target.value = '';
+  if (arq) restaurarBackup(arq).catch(() => avisar('Não consegui ler este backup. O arquivo pode estar incompleto.', true));
+};
+
+// ---------- Áudio: tocadores ----------
+let ctx;
+const audioCtx = () => { ctx ??= new AudioContext(); ctx.resume(); return ctx; };
+
+// Mudança de tom sem mudar a velocidade: duas leituras de um buffer com atraso variável, cruzadas por janela.
+// shortcut: soa levemente "granulado" acima de ±4 semitons; para qualidade de estúdio, trocar por uma lib (ex.: SoundTouch).
+const WORKLET = `class Tom extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [{ name: 'semitons', defaultValue: 0 }]; }
+  constructor() { super(); this.N = 16384; this.buf = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.fase = 0; this.W = Math.round(sampleRate * 0.07); }
+  process([inp], [out], p) {
+    const r = 2 ** (p.semitons[0] / 12), W = this.W, N = this.N;
+    for (let i = 0; i < out[0].length; i++) {
+      this.fase = (this.fase + (1 - r) / W + 1) % 1;
+      for (let c = 0; c < out.length; c++) {
+        const b = this.buf[c], x = inp[c] || inp[0];
+        b[this.w] = x ? x[i] : 0;
+        let s = 0;
+        for (const f of [this.fase, (this.fase + 0.5) % 1]) {
+          const pos = (this.w - f * W + N) % N, i0 = Math.floor(pos), fr = pos - i0;
+          s += (b[i0] * (1 - fr) + b[(i0 + 1) % N] * fr) * Math.sin(Math.PI * f) ** 2;
+        }
+        out[c][i] = s;
+      }
+      this.w = (this.w + 1) % N;
+    }
+    return true;
+  }
+}
+registerProcessor('tom', Tom);`;
+let cadeiaP, tomNode, fonteVideo;
+const cadeia = () => cadeiaP ??= (async () => { // tudo o que toca passa por aqui -> mudança de tom -> caixa de som
+  const c = audioCtx(), entrada = c.createGain();
+  try {
+    await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+    tomNode = new AudioWorkletNode(c, 'tom', { outputChannelCount: [2] });
+    entrada.connect(tomNode).connect(c.destination);
+  } catch (e) { console.warn('Mudança de tom indisponível neste navegador.', e); entrada.connect(c.destination); }
+  return entrada;
+})();
+const tons = ler('tons', {});
+function aplicarTom(n) {
+  if (!atual) return;
+  n = Math.max(-6, Math.min(6, n));
+  if (n && !tomNode) return avisar('Este navegador não permite mudar o tom.', true);
+  tons[atual.item.m.codigo] = n; gravar('tons', tons);
+  tomNode?.parameters.get('semitons').setValueAtTime(n, ctx.currentTime);
+  $('#tomVal').textContent = n > 0 ? '+' + n : n;
+}
+const tomAtual = () => (atual && tons[atual.item.m.codigo]) || 0;
+const freq = n => { const [, l, o] = n.match(/([A-G]#?)(\d)/); return 440 * 2 ** (('C C#D D#E F F#G G#A A#B '.indexOf(l.padEnd(2)) / 2 - 9) / 12 + (o - 4)); };
+
+function tocadorDemo(m, saida) { // sintetiza a melodia e gera a letra com os tempos
+  const c = audioCtx(), beat = 60 / m.bpm, t0 = c.currentTime + 0.3, letra = [], nos = [];
+  let t = 2 * beat; const melodia = [];
+  for (const [texto, notas] of m.demo) {
+    letra.push({ t, texto });
+    for (const n of notas.split(' ')) {
+      const [nota, d = 1] = n.split(':'), dur = d * beat;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.value = freq(nota);
+      g.gain.setValueAtTime(0, t0 + t); g.gain.linearRampToValueAtTime(0.25, t0 + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + t + dur * 0.95);
+      o.connect(g).connect(saida); o.start(t0 + t); o.stop(t0 + t + dur); nos.push(o);
+      melodia.push({ t, dur, f: freq(nota) });
+      t += dur;
+    }
+    t += beat;
+  }
+  return { letra, melodia, duracao: t, tempo: () => c.currentTime - t0, pausar: () => c.state === 'running' ? c.suspend() : c.resume(), parar: () => nos.forEach(o => { try { o.stop(); } catch {} }) };
+}
+function tocadorArquivo(m, saida) {
+  const a = $('#player');
+  if (!fonteVideo) { fonteVideo = audioCtx().createMediaElementSource(a); fonteVideo.connect(saida); }
+  a.src = URL.createObjectURL(m.audio); a.play(); a.hidden = !m.audio.type.startsWith('video');
+  return { letra: m.letra, melodia: m.melodia, get duracao() { return a.duration || 1; }, tempo: () => a.ended ? Infinity : a.currentTime,
+           pausar: () => a.paused ? a.play() : a.pause(),
+           parar: () => { a.pause(); a.hidden = true; URL.revokeObjectURL(a.src); } };
+}
+
+// ---------- Microfone (volume, eco e nota) ----------
+let mic = null, eco = false;
+async function ligarMic() {
+  const c = audioCtx();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+  const src = c.createMediaStreamSource(stream), analisador = c.createAnalyser();
+  const delay = c.createDelay(), retorno = c.createGain(), saida = c.createGain();
+  delay.delayTime.value = 0.14; retorno.gain.value = 0.35;
+  src.connect(analisador);
+  src.connect(saida); src.connect(delay).connect(retorno).connect(delay); retorno.connect(saida);
+  saida.connect(c.destination);
+  mic = { stream, src, delay, saida, analisador, buf: new Float32Array(analisador.fftSize) };
+  saida.gain.value = eco ? 1 : 0;
+  botaoMic();
+}
+function volumeMic() {
+  if (!mic) return 0;
+  mic.analisador.getFloatTimeDomainData(mic.buf);
+  return Math.sqrt(mic.buf.reduce((s, v) => s + v * v, 0) / mic.buf.length);
+}
+// Afinação: acha a frequência da voz por autocorrelação (a voz repete a mesma forma de onda a cada período)
+function detectarTom(buf, sr) {
+  const N = buf.length >> 1, min = Math.floor(sr / 1000), max = Math.min(N, Math.ceil(sr / 70)); // voz entre 70 e 1000 Hz
+  let e0 = 0; for (let i = 0; i < N; i++) e0 += buf[i] * buf[i];
+  if (Math.sqrt(e0 / N) < 0.01) return null; // silêncio
+  const c = new Float32Array(max + 2);
+  let melhor = 0;
+  for (let lag = min; lag <= max; lag++) { let s = 0; for (let i = 0; i < N; i++) s += buf[i] * buf[i + lag]; c[lag] = s; if (s > melhor) melhor = s; }
+  if (melhor < 0.3 * e0) return null; // ruído, não é nota
+  let lag = 0; // primeiro pico quase tão alto quanto o maior (evita errar uma oitava para baixo)
+  for (let l = min + 1; l < max; l++) if (c[l] > 0.9 * melhor && c[l] >= c[l - 1] && c[l] >= c[l + 1]) { lag = l; break; }
+  if (!lag) return null;
+  const a = c[lag - 1], b = c[lag], d = c[lag + 1], ajuste = (a - d) / (2 * (a - 2 * b + d)) || 0;
+  return sr / (lag + ajuste);
+}
+// distância em cents (100 = 1 semitom), ignorando a oitava: homem e mulher cantam a mesma nota em oitavas diferentes
+const centsAte = (f, alvo) => Math.abs((((1200 * Math.log2(f / alvo)) % 1200) + 1800) % 1200 - 600);
+const centsDoSemitom = f => { const r = ((1200 * Math.log2(f / 440)) % 100 + 100) % 100; return Math.min(r, 100 - r); };
+const acerto = (cents, folga, zero) => Math.max(0, Math.min(1, 1 - (cents - folga) / (zero - folga)));
+{ const sr = 48000, onda = hz => Float32Array.from({ length: 2048 }, (_, i) => Math.sin(2 * Math.PI * hz * i / sr) * 0.5);
+  console.assert([110, 220, 440, 880].every(hz => Math.abs(detectarTom(onda(hz), sr) / hz - 1) < 0.01) && detectarTom(new Float32Array(2048), sr) === null, 'detectarTom');
+  console.assert(centsAte(440, 220) < 1 && Math.abs(centsAte(466.16, 440) - 100) < 1 && centsDoSemitom(452.9) > 45, 'cents'); }
+
+// Junta as amostras de voz em notas: mesma altura (até 70 cents) sem pausa maior que 0,15 s vira uma nota só
+function paraNotas(amostras) {
+  const notas = [];
+  for (const a of amostras) {
+    const u = notas.at(-1);
+    if (u && a.t - u.fim < 0.15 && Math.abs(1200 * Math.log2(a.f / u.f)) < 70) { u.fim = a.t; u.fs.push(a.f); }
+    else notas.push({ t: a.t, fim: a.t, f: a.f, fs: [a.f] });
+  }
+  return notas.filter(n => n.fim - n.t >= 0.1).map(n => {
+    const fs = n.fs.sort((x, y) => x - y);
+    return { t: +n.t.toFixed(2), dur: +(n.fim - n.t + 0.05).toFixed(2), f: +fs[fs.length >> 1].toFixed(1) };
+  });
+}
+console.assert(JSON.stringify(paraNotas([...Array(30)].map((_, i) => ({ t: i / 60, f: 220 })).concat([...Array(30)].map((_, i) => ({ t: 0.6 + i / 60, f: 330 })), [{ t: 2, f: 500 }])).map(n => n.f)) === '[220,330]', 'paraNotas');
+async function gravarMelodia(m) {
+  if (!mic) try { await ligarMic(); } catch { return avisar('Para gravar a melodia, o microfone precisa estar ligado.', true); }
+  fila.unshift({ m, cantor: 'Gravando a melodia', gravar: true }); tocarFila();
+  avisar('Cante a música inteira bem afinado. Isso vira a referência da nota.');
+}
+
+function desligarMic() {
+  mic.stream.getTracks().forEach(t => t.stop());
+  [mic.src, mic.delay, mic.saida].forEach(n => n.disconnect());
+  mic = null; botaoMic();
+}
+function botaoMic() {
+  const b = $('#mic'), rotulo = mic ? 'Desligar microfone' : 'Ligar microfone';
+  b.innerHTML = ic(mic ? 'mic' : 'mic-off');
+  b.setAttribute('aria-pressed', !!mic); b.setAttribute('aria-label', rotulo); b.title = rotulo;
+}
+let ligandoMic = false;
+$('#mic').onclick = async () => {
+  if (mic) return desligarMic();
+  if (ligandoMic) return;
+  ligandoMic = true;
+  try { await ligarMic(); avisar('Microfone ligado'); } catch { avisar('Não consegui usar o microfone. Confira a permissão do navegador.', true); }
+  ligandoMic = false;
+};
+
+// ---------- Palco ----------
+let atual = null, loop = 0, pausado = false, timerNota;
+function botaoPausa() {
+  const rotulo = pausado ? 'Continuar' : 'Pausar';
+  $('#pausa').innerHTML = ic(pausado ? 'play' : 'pause'); $('#pausa').setAttribute('aria-label', rotulo); $('#pausa').title = rotulo;
+}
+async function tocarFila() {
+  clearTimeout(timerNota);
+  const saida = await cadeia();
+  const item = fila.shift(); renderFila();
+  if (!item) return fecharPalco();
+  $('#palco').hidden = false; $('#nota').hidden = true;
+  $('#pTitulo').textContent = item.m.titulo;
+  $('#pQuem').textContent = item.cantor2 ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor || 'você'}`;
+  $('#duelo').hidden = !item.cantor2; $('#letra').classList.remove('vez-b');
+  vezes[item.m.codigo] = (vezes[item.m.codigo] || 0) + 1; gravar('vezes', vezes);
+  render();
+  pausado = false; botaoPausa();
+  const tocador = item.m.demo ? tocadorDemo(item.m, saida) : tocadorArquivo(item.m, saida);
+  const semLetra = !tocador.letra.length; // vídeo com a letra já na imagem
+  if (semLetra) tocador.letra = [{ t: 0, texto: '♪' }];
+  $('#letra').hidden = semLetra;
+  const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
+  let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
+  const amostras = item.gravar ? [] : null; // gravando a melodia de referência
+  atual = { item, tocador, placar, amostras, dono };
+  aplicarTom(tomAtual());
+  cancelAnimationFrame(loop);
+  let luz = 0.15, n = 0;
+  (function quadro() {
+    const t = tocador.tempo(), L = tocador.letra;
+    const i = L.findLastIndex(l => l.t <= t);
+    const fim = (L[i + 1]?.t ?? tocador.duracao);
+    const p = i < 0 ? 0 : Math.min(100, (t - L[i].t) / Math.max(0.5, Math.min(fim - L[i].t, 6)) * 100);
+    $('#letra').innerHTML = (i < 0 ? '<div class="linha espera">Prepare a voz…</div>' : `<div class="linha atual" style="--p:${p}%">${esc(L[i].texto) || '♪'}</div>`)
+      + (L[i + 1] ? `<div class="linha prox">${esc(L[i + 1].texto)}</div>` : '');
+    $('#prog').style.width = Math.min(100, t / tocador.duracao * 100) + '%';
+    const v = volumeMic();
+    luz = luz * 0.85 + (mic ? Math.min(1, v * 9) : 0.15) * 0.15; // o holofote acompanha a voz
+    $('#palco').style.setProperty('--luz', luz.toFixed(3));
+    const f = mic && v > 0.02 ? detectarTom(mic.buf, ctx.sampleRate) : null;
+    if (f && amostras) amostras.push({ t, f: f / 2 ** (tomAtual() / 12) }); // a melodia é guardada no tom original
+    if (i >= 0 && L[i].texto && mic) {
+      const p = placar[i]; p.quadros++;
+      if (v > 0.02) p.voz++;
+      if (f && tocador.melodia) { // compara com a nota da melodia (com folga de 0,3 s para o atraso de quem canta)
+        const sobe = 2 ** (tomAtual() / 12);
+        const alvos = tocador.melodia.filter(n => n.t <= t && n.t + n.dur > t - 0.3);
+        if (alvos.length) { p.tons++; p.acerto += acerto(Math.min(...alvos.map(n => centsAte(f, n.f * sobe))), 50, 150); }
+      } else if (f) { p.tons++; p.acerto += acerto(centsDoSemitom(f), 15, 50); } // sem melodia: só vê se a voz está em cima de uma nota
+    }
+    if (item.cantor2 && n++ % 15 === 0) { // placar da batalha, atualizado 4 vezes por segundo
+      const vez = dono[Math.max(0, i)] === 1 ? 1 : 0;
+      $('#letra').classList.toggle('vez-b', vez === 1);
+      [item.cantor, item.cantor2].forEach((nome, lado) => {
+        const el = $(lado ? '#ladoB' : '#ladoA'), r = calcNota(placar.filter((_, j) => dono[j] === lado));
+        el.textContent = `${nome} ${r.nota ?? '–'}`; el.classList.toggle('vez', vez === lado);
+      });
+    }
+    if (t >= tocador.duracao + 0.5) return terminar();
+    loop = requestAnimationFrame(quadro);
+  })();
+}
+function contar(el, alvo) { // a nota sobe de 0 até o valor
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return el.textContent = alvo;
+  const t0 = performance.now();
+  (function passo(t) { const k = Math.min(1, (t - t0) / 1300); el.textContent = Math.round(alvo * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(passo); })(t0);
+}
+function terminar() {
+  cancelAnimationFrame(loop);
+  const { item, tocador, placar, amostras } = atual; tocador.parar();
+  if (amostras) {
+    const melodia = paraNotas(amostras);
+    if (melodia.length < 5) avisar('Não deu para ouvir a melodia. Cante mais perto do microfone e grave de novo.', true);
+    else loja('readwrite', s => s.put({ ...item.m, melodia })).then(carregar).then(() => avisar(`Melodia gravada com ${melodia.length} notas. Agora a nota compara com ela.`));
+    atual = null;
+    return fila.length ? tocarFila() : fecharPalco();
+  }
+  if (item.cantor2) return fimBatalha(item, tocador, placar, atual.dono);
+  const { nota, afinacao, presenca } = calcNota(placar);
+  historico.unshift({ codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor, nota, quando: Date.now() });
+  historico.length = Math.min(historico.length, 300); // shortcut: guarda só as 300 últimas; aumentar se a família quiser mais
+  salvarHist();
+  $('#notaCantor').textContent = item.cantor || '';
+  if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
+  $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}`;
+  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' :
+    nota >= 90 ? 'Arrasou! Nasceu uma estrela.' : nota >= 70 ? 'Mandou bem!' :
+    presenca < 50 ? 'Cadê a voz? Canta mais alto!' : afinacao < 50 ? 'Boa! Dá para afinar mais a voz.' : 'Boa! Dá para soltar mais a voz.';
+  $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
+  $('#nota').hidden = false;
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 6000);
+  atual = null;
+}
+// nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
+function calcNota(placar) {
+  const linhas = placar.filter(p => p.quadros > 10);
+  if (!linhas.length) return { nota: null };
+  const presenca = Math.round(linhas.reduce((s, p) => s + Math.min(1, p.voz / p.quadros / 0.6), 0) / linhas.length * 100);
+  const tons = linhas.reduce((s, p) => s + p.tons, 0);
+  const afinacao = tons ? Math.round(linhas.reduce((s, p) => s + p.acerto, 0) / tons * 100) : 0;
+  return { nota: Math.round(afinacao * 0.6 + presenca * 0.4), afinacao, presenca };
+}
+console.assert(JSON.stringify(calcNota([{ quadros: 20, voz: 20, tons: 10, acerto: 8 }, { quadros: 5 }])) === '{"nota":88,"afinacao":80,"presenca":100}' && calcNota([]).nota === null, 'calcNota');
+function fimBatalha(item, tocador, placar, dono) {
+  const [a, b] = [0, 1].map(lado => calcNota(placar.filter((_, j) => dono[j] === lado)));
+  const agora = Date.now();
+  historico.unshift({ codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor2, nota: b.nota, quando: agora },
+                    { codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor, nota: a.nota, quando: agora });
+  historico.length = Math.min(historico.length, 300);
+  salvarHist();
+  const semNota = a.nota == null && b.nota == null, na = a.nota ?? -1, nb = b.nota ?? -1;
+  $('#notaCantor').textContent = semNota ? '' : na === nb ? 'Empate!' : `${na > nb ? item.cantor : item.cantor2} venceu!`;
+  if (semNota) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), Math.max(na, nb));
+  $('#notaDetalhe').textContent = semNota ? '' : `${item.cantor} ${a.nota ?? '–'} × ${b.nota ?? '–'} ${item.cantor2}`;
+  $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' :
+    `Afinação ${a.afinacao ?? '–'} × ${b.afinacao ?? '–'}${tocador.melodia ? '' : ' (geral)'}, presença ${a.presenca ?? '–'} × ${b.presenca ?? '–'}`;
+  $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
+  $('#nota').hidden = false;
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 8000);
+  atual = null;
+}
+function fecharPalco() {
+  clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
+  $('#palco').hidden = true;
+}
+$('#tomMenos').onclick = () => aplicarTom(tomAtual() - 1);
+$('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
+$('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausado = !pausado; botaoPausa(); };
+$('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
+  if (!fila.length) return;
+  clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  tocarFila();
+};
+$('#sair').onclick = $('#notaFechar').onclick = fecharPalco;
+const telaCheia = () => document.fullscreenElement ? document.exitFullscreen() : (atual ? $('#palco') : document.documentElement).requestFullscreen();
+$('#maisPalco').onclick = () => folha('Opções', [
+  { rotulo: eco ? 'Desligar eco na caixa' : 'Ligar eco na caixa (use fone)', icone: 'echo', fn: () => {
+    eco = !eco; if (mic) mic.saida.gain.value = eco ? 1 : 0; avisar(eco ? 'Eco ligado' : 'Eco desligado');
+  } },
+  { rotulo: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', icone: 'expand', fn: telaCheia },
+  { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
+]);
+
+// ---------- TV ----------
+// Um clique: se a TV é uma segunda tela (HDMI/tela estendida), abre o palco em tela cheia direto nela (Chrome/Edge).
+async function enviarTv() {
+  if (document.fullscreenElement) return document.exitFullscreen(); // clicar de novo traz de volta
+  const alvo = atual ? $('#palco') : document.documentElement;
+  if (window.screen.isExtended && window.getScreenDetails) {
+    try {
+      const d = await window.getScreenDetails(); // na 1ª vez o navegador pede permissão para usar as telas
+      const tv = d.screens.filter(t => t !== d.currentScreen).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      if (tv) return await alvo.requestFullscreen({ screen: tv });
+    } catch (e) { console.warn('Não consegui abrir na TV.', e); }
+  }
+  $('#dlgTv').showModal(); // sem segunda tela: mostra como espelhar/transmitir
+}
+$('#tvTopo').onclick = enviarTv;
+$('#tvCheia').onclick = () => { $('#dlgTv').close(); telaCheia(); };
+
+// ---------- App instalável e sem internet (só funciona quando o app vem de um endereço http/https) ----------
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Modo sem internet indisponível.', e));
+navigator.storage?.persist?.(); // pede ao navegador para não apagar as músicas quando faltar espaço
+let pedidoInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#instalar').hidden = false; });
+$('#instalar').onclick = async () => {
+  if (!pedidoInstalar) return;
+  pedidoInstalar.prompt();
+  const { outcome } = await pedidoInstalar.userChoice;
+  if (outcome === 'accepted') { $('#instalar').hidden = true; avisar('Cantoria instalado!'); }
+  pedidoInstalar = null;
+};
+addEventListener('appinstalled', () => $('#instalar').hidden = true);
+
+carregar(); renderFila(); renderPedidos();
+</script>
+</body>
+</html>
