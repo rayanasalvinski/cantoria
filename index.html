@@ -209,6 +209,7 @@
   #notaCantor { margin:0; font-weight:700; font-size:1.3rem; }
   #notaNum { font-weight:800; font-size:clamp(7rem,26vw,14rem); line-height:.9; letter-spacing:-.06em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
   #notaDetalhe { margin:4px 0 0; color:var(--apagado); font-variant-numeric:tabular-nums; }
+  #notaDetalhe { white-space:pre-line; }
   #notaMsg { margin:6px 0 0; font-size:1.35rem; font-weight:700; }
   #gravando { display:inline-block; margin:10px 0 0 6px; padding:4px 12px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.86rem; font-weight:800; animation:pulso 1.6s ease-in-out infinite; }
   #notaGravacao { justify-content:center; margin-bottom:12px; }
@@ -1334,6 +1335,36 @@ function contar(el, alvo) { // a nota sobe de 0 até o valor
   const t0 = performance.now();
   (function passo(t) { const k = Math.min(1, (t - t0) / 1300); el.textContent = Math.round(alvo * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(passo); })(t0);
 }
+// ---------- Piadinhas do fim da música (por faixa de nota; {n} = nome de quem cantou) ----------
+const PIADAS = [
+  [0, ['{n}, o vizinho mandou avisar que está tudo bem por lá.', 'Até o microfone pediu férias depois dessa.',
+       'Foi corajoso. Muito corajoso.', 'O cachorro saiu da sala, mas deve ter sido coincidência.',
+       'Afinação nota zero, atitude nota dez!', 'Essa música nunca mais vai ser a mesma.', 'Foi um show… de humor.']],
+  [40, ['Quase lá! O chuveiro aprovou, o público ainda está pensando.', '{n}, mais umas 300 vezes e fica pronto.',
+        'Faltou só um pouquinho de nota. Umas 40.', 'Foi lindo de ver. De ouvir, ainda estamos processando.',
+        'A intenção foi nota 100!']],
+  [60, ['Mandou bem! Já dá para cantar em aniversário.', 'Está ficando bom, hein, {n}!',
+        'Já tem gente pedindo bis. Gente da família, mas tem.', 'Boa! O vizinho até abaixou a TV para ouvir.']],
+  [75, ['Arrasou! Tem gente chorando aqui (de emoção).', '{n}, que voz! Já pode cobrar ingresso.',
+        'Essa foi digna de bis!', 'O microfone agradece a honra.']],
+  [90, ['Nasceu uma estrela! Chama a gravadora.', '{n}, isso foi de arrepiar!',
+        'Nota de festa: pode escolher a sobremesa hoje.', 'Parem tudo: temos uma estrela na sala!', 'Até a vó levantou para aplaudir.']],
+];
+const PIADAS_BATALHA = [
+  [0, ['Empate! Vão ter que decidir no par ou ímpar.', 'Empate! Ninguém perdeu, mas os ouvidos da família, sim.']],
+  [1, ['Foi por pouco! {p} já pediu recontagem.', '{v} levou essa no detalhe. {p}, revanche já!']],
+  [10, ['{v} levou essa, mas {p} vendeu caro.', '{p}, foi bonito, mas {v} estava inspirado(a) hoje.']],
+  [30, ['{p}, a revanche está liberada. Vai precisar.', '{v} deu um show. {p} deu um susto.', 'Vitória de {v}! {p}, o chuveiro te espera para treinar.']],
+];
+let ultimaPiada = '';
+function piada(faixas, valor, trocas) { // sorteia uma frase da faixa, sem repetir a última
+  const lista = faixas.findLast(([min]) => valor >= min)[1];
+  const opcoes = lista.length > 1 ? lista.filter(f => f !== ultimaPiada) : lista;
+  ultimaPiada = opcoes[Math.floor(Math.random() * opcoes.length)];
+  return Object.entries(trocas).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), ultimaPiada);
+}
+console.assert(PIADAS[0][1].includes(PIADAS.findLast(([m]) => 39 >= m)[1][0]) && PIADAS.findLast(([m]) => 90 >= m)[0] === 90 &&
+  !/\{/.test(piada(PIADAS, 95, { n: 'Ana' })), 'piada');
 function terminar() {
   cancelAnimationFrame(loop);
   const { item, tocador, placar, amostras } = atual; tocador.parar();
@@ -1357,10 +1388,9 @@ function terminar() {
   $('#notaCantor').textContent = item.cantor || '';
   $('#notaFoto').innerHTML = item.cantor ? avatar(item.cantor) : '';
   if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
-  $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}`;
-  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' :
-    nota >= 90 ? 'Arrasou! Nasceu uma estrela.' : nota >= 70 ? 'Mandou bem!' :
-    presenca < 50 ? 'Cadê a voz? Canta mais alto!' : afinacao < 50 ? 'Boa! Dá para afinar mais a voz.' : 'Boa! Dá para soltar mais a voz.';
+  const dica = nota == null || nota >= 75 ? '' : presenca < 50 ? '\nDica: cante mais alto.' : afinacao < 50 ? '\nDica: afine mais a voz.' : '\nDica: solte mais a voz.';
+  $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}${dica}`;
+  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.cantor || 'você' });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 6000);
@@ -1387,9 +1417,10 @@ function fimBatalha(item, tocador, placar, dono) {
   $('#notaCantor').textContent = semNota ? '' : na === nb ? 'Empate!' : `${na > nb ? item.cantor : item.cantor2} venceu!`;
   $('#notaFoto').innerHTML = semNota || na === nb ? '' : avatar(na > nb ? item.cantor : item.cantor2);
   if (semNota) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), Math.max(na, nb));
-  $('#notaDetalhe').textContent = semNota ? '' : `${item.cantor} ${a.nota ?? '–'} × ${b.nota ?? '–'} ${item.cantor2}`;
-  $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' :
+  $('#notaDetalhe').textContent = semNota ? '' : `${item.cantor} ${a.nota ?? '–'} × ${b.nota ?? '–'} ${item.cantor2}\n` +
     `Afinação ${a.afinacao ?? '–'} × ${b.afinacao ?? '–'}${tocador.melodia ? '' : ' (geral)'}, presença ${a.presenca ?? '–'} × ${b.presenca ?? '–'}`;
+  const [v, p] = na >= nb ? [item.cantor, item.cantor2] : [item.cantor2, item.cantor];
+  $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' : piada(PIADAS_BATALHA, Math.abs(na - nb), { v, p });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 8000);
