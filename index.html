@@ -194,6 +194,8 @@
   #notaNum { font-weight:800; font-size:clamp(7rem,26vw,14rem); line-height:.9; letter-spacing:-.06em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
   #notaDetalhe { margin:4px 0 0; color:var(--apagado); font-variant-numeric:tabular-nums; }
   #notaMsg { margin:6px 0 0; font-size:1.35rem; font-weight:700; }
+  #gravando { display:inline-block; margin:10px 0 0 6px; padding:4px 12px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.86rem; font-weight:800; animation:pulso 1.6s ease-in-out infinite; }
+  #notaGravacao { justify-content:center; margin-bottom:12px; }
   #notaProx { margin:0 0 18px; color:var(--apagado); }
 
   @media (min-width:900px) { body { font-size:18px; } .chamada { margin-top:28px; }
@@ -313,6 +315,7 @@
       <p id="pQuem"></p>
       <div id="duelo" hidden><span id="ladoA"></span><span id="ladoB"></span></div>
       <span id="proxInfo"></span>
+      <span id="gravando" hidden>● Gravando</span>
     </div>
     <button class="redondo" id="sair" title="Sair do palco" aria-label="Sair do palco"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
@@ -340,6 +343,10 @@
     <p id="notaDetalhe"></p>
     <p id="notaMsg"></p>
     <p id="notaProx"></p>
+    <div class="linha-botoes" id="notaGravacao" hidden>
+      <button class="botao" id="gravOuvir">Ouvir a gravação</button>
+      <button class="botao forte" id="gravCompartilhar">Compartilhar</button>
+    </div>
     <button class="botao" id="notaFechar">Voltar ao início</button>
   </div>
 </div>
@@ -891,7 +898,7 @@ const WORKLET = `class Tom extends AudioWorkletProcessor {
   }
 }
 registerProcessor('tom', Tom);`;
-let cadeiaP, tomNode, fonteVideo;
+let cadeiaP, tomNode, fonteVideo, saidaGravacao;
 const cadeia = () => cadeiaP ??= (async () => { // tudo o que toca passa por aqui -> mudança de tom -> caixa de som
   const c = audioCtx(), entrada = c.createGain();
   try {
@@ -899,6 +906,7 @@ const cadeia = () => cadeiaP ??= (async () => { // tudo o que toca passa por aqu
     tomNode = new AudioWorkletNode(c, 'tom', { outputChannelCount: [2] });
     entrada.connect(tomNode).connect(c.destination);
   } catch (e) { console.warn('Mudança de tom indisponível neste navegador.', e); entrada.connect(c.destination); }
+  saidaGravacao = c.createMediaStreamDestination(); (tomNode ?? entrada).connect(saidaGravacao);
   return entrada;
 })();
 const tons = ler('tons', {});
@@ -953,6 +961,7 @@ async function ligarMic() {
   src.connect(saida); src.connect(delay).connect(retorno).connect(delay); retorno.connect(saida);
   saida.connect(c.destination);
   mic = { stream, src, delay, saida, analisador, buf: new Float32Array(analisador.fftSize) };
+  if (gravador) src.connect(saidaGravacao);
   saida.gain.value = eco ? 1 : 0;
   botaoMic();
 }
@@ -1034,7 +1043,7 @@ async function tocarFila() {
   const saida = await cadeia();
   const item = fila.shift(); renderFila();
   if (!item) return fecharPalco();
-  $('#palco').hidden = false; $('#nota').hidden = true;
+  $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#pTitulo').textContent = item.m.titulo;
   $('#pQuem').textContent = item.cantor2 ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor || 'você'}`;
   $('#duelo').hidden = !item.cantor2; $('#letra').classList.remove('vez-b');
@@ -1094,6 +1103,11 @@ function contar(el, alvo) { // a nota sobe de 0 até o valor
 function terminar() {
   cancelAnimationFrame(loop);
   const { item, tocador, placar, amostras } = atual; tocador.parar();
+  pararGravacao().then(arq => {
+    if (!arq) return;
+    ultimaGravacao = arq;
+    if (!$('#palco').hidden && !$('#nota').hidden) $('#notaGravacao').hidden = false; else guardarGravacao(arq);
+  });
   if (amostras) {
     const melodia = paraNotas(amostras);
     if (melodia.length < 5) avisar('Não deu para ouvir a melodia. Cante mais perto do microfone e grave de novo.', true);
@@ -1145,8 +1159,53 @@ function fimBatalha(item, tocador, placar, dono) {
   timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 8000);
   atual = null;
 }
+// ---------- Gravar a apresentação (música, já no tom escolhido, + voz, num arquivo de áudio) ----------
+let gravador = null, ultimaGravacao = null, ouvinte = null;
+const tipoGravacao = () => ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => window.MediaRecorder?.isTypeSupported(t));
+async function comecarGravacao() {
+  const tipo = tipoGravacao();
+  if (!tipo) return avisar('Este navegador não consegue gravar áudio.', true);
+  if (!atual) return;
+  await cadeia();
+  if (!mic) try { await ligarMic(); } catch { return avisar('Para gravar, o microfone precisa estar ligado.', true); }
+  mic.src.connect(saidaGravacao);
+  const it = atual.item, data = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+  gravador = new MediaRecorder(saidaGravacao.stream, { mimeType: tipo });
+  gravador.partes = []; gravador.nome = `${it.m.titulo} - ${quem(it)} - ${data}.${tipo.includes('mp4') ? 'm4a' : 'webm'}`;
+  const g = gravador; g.ondataavailable = e => e.data.size && g.partes.push(e.data);
+  g.start(1000);
+  $('#gravando').hidden = false; avisar('Gravando a apresentação');
+}
+function pararGravacao() { // devolve (numa Promise) o arquivo gravado, ou null se não estava gravando
+  const g = gravador; if (!g) return Promise.resolve(null);
+  gravador = null; $('#gravando').hidden = true;
+  try { mic?.src.disconnect(saidaGravacao); } catch {}
+  return new Promise(ok => { g.onstop = () => ok(new File(g.partes, g.nome, { type: g.mimeType.split(';')[0] })); g.stop(); });
+}
+function guardarGravacao(arq) { if (arq) { ultimaGravacao = arq; avisar('Gravação pronta. Ouça ou compartilhe pelo ⋯ do palco.'); } }
+async function compartilharGravacao(arq) { // no celular abre o menu de compartilhar (WhatsApp etc.); no computador, baixa
+  if (navigator.canShare?.({ files: [arq] })) {
+    try { return await navigator.share({ files: [arq], title: arq.name }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  baixar(arq, arq.name);
+}
+function ouvirGravacao(arq) {
+  if (ouvinte) { ouvinte.pause(); URL.revokeObjectURL(ouvinte.src); ouvinte = null; $('#gravOuvir').textContent = 'Ouvir a gravação'; return; }
+  ouvinte = new Audio(URL.createObjectURL(arq)); ouvinte.play();
+  $('#gravOuvir').textContent = 'Parar';
+  ouvinte.onended = () => { URL.revokeObjectURL(ouvinte.src); ouvinte = null; $('#gravOuvir').textContent = 'Ouvir a gravação'; };
+}
+$('#gravOuvir').onclick = () => { clearTimeout(timerNota); ouvirGravacao(ultimaGravacao); };
+$('#gravCompartilhar').onclick = () => { clearTimeout(timerNota); compartilharGravacao(ultimaGravacao); };
+const acoesGravacao = () => ultimaGravacao ? [
+  { rotulo: 'Ouvir a última gravação', icone: 'play', fn: () => ouvirGravacao(ultimaGravacao) },
+  { rotulo: 'Compartilhar a última gravação', icone: 'download', fn: () => compartilharGravacao(ultimaGravacao) },
+] : [];
+
 function fecharPalco() {
   clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  if (ouvinte) ouvirGravacao(); // para de tocar a gravação
+  pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
   $('#palco').hidden = true;
 }
@@ -1156,11 +1215,14 @@ $('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausad
 $('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
   if (!fila.length) return;
   clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  pararGravacao().then(guardarGravacao);
   tocarFila();
 };
 $('#sair').onclick = $('#notaFechar').onclick = fecharPalco;
 const telaCheia = () => document.fullscreenElement ? document.exitFullscreen() : (atual ? $('#palco') : document.documentElement).requestFullscreen();
 $('#maisPalco').onclick = () => folha('Opções', [
+  ...(atual ? [{ rotulo: gravador ? 'Parar a gravação' : 'Gravar a apresentação', icone: 'mic', fn: () => gravador ? pararGravacao().then(guardarGravacao) : comecarGravacao() }] : []),
+  ...acoesGravacao(),
   { rotulo: eco ? 'Desligar eco na caixa' : 'Ligar eco na caixa (use fone)', icone: 'echo', fn: () => {
     eco = !eco; if (mic) mic.saida.gain.value = eco ? 1 : 0; avisar(eco ? 'Eco ligado' : 'Eco desligado');
   } },
