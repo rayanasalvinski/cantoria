@@ -98,6 +98,10 @@
   .vazio .botao { margin-top:14px; color:var(--creme); }
   .vazio .botao.forte { color:var(--escuro); }
   .rodape-lista { margin:18px 0 0; }
+  h3 { margin:20px 0 6px; font-size:1.2rem; font-weight:800; letter-spacing:-.02em; }
+  .pessoas { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; }
+  .linha-nome { display:flex; gap:10px; margin-bottom:12px; }
+  .linha-nome input { flex:1; min-width:0; }
 
   /* formulários */
   .formulario { display:grid; gap:18px; }
@@ -165,6 +169,13 @@
   .linha { font-weight:800; line-height:1.04; letter-spacing:-.035em; text-wrap:balance; }
   .linha.atual { font-size:clamp(2.3rem,7.2vw,6rem); color:transparent; background:linear-gradient(90deg, var(--mostarda) var(--p,0%), var(--creme) var(--p,0%)); -webkit-background-clip:text; background-clip:text; }
   #letra.vez-b .linha.atual { background-image:linear-gradient(90deg, var(--coral) var(--p,0%), var(--creme) var(--p,0%)); }
+  #palco[data-tam="1"] .linha.atual { font-size:clamp(2.9rem,9.5vw,8rem); }
+  #palco[data-tam="1"] .linha.prox { font-size:clamp(1.6rem,4.6vw,3.4rem); }
+  #palco[data-tam="2"] .linha.atual { font-size:clamp(3.6rem,12.5vw,11rem); }
+  #palco[data-tam="2"] .linha.prox { font-size:clamp(2rem,6vw,4.4rem); }
+  html.contraste { --fundo:#000; --sup:#151515; --sup2:#222; --mostarda:#FFD60A; --coral:#FF8A6B; --creme:#fff; --apagado:rgba(255,255,255,.9); --linha:rgba(255,255,255,.4); }
+  html.contraste .linha.prox { color:rgba(255,255,255,.75); }
+  html.contraste #palco::before { opacity:0; }
   #duelo { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   #duelo span { padding:6px 14px; border-radius:999px; background:rgba(246,239,227,.1); font-weight:700; font-variant-numeric:tabular-nums; transition:background .2s, color .2s; }
   #duelo span.vez { background:var(--mostarda); color:var(--escuro); }
@@ -205,6 +216,9 @@
 
   @media (min-width:900px) { body { font-size:18px; } .chamada { margin-top:28px; }
     .dock { max-width:860px; } .dock .redondo { width:56px; height:56px; } .dock .grande { width:78px; height:78px; } .tom .redondo { width:44px; height:44px; } .tom-valor { width:56px; font-size:1.2rem; } }
+  #contagem { position:absolute; inset:0; z-index:5; display:grid; place-items:center; pointer-events:none; font-weight:800; font-size:clamp(7rem,30vw,18rem); color:var(--mostarda); letter-spacing:-.05em; }
+  #contagem span { animation:bate .9s ease-out both; }
+  @keyframes bate { from { transform:scale(1.6); opacity:0; } 30% { transform:scale(1); opacity:1; } to { opacity:.15; } }
   @media (prefers-reduced-motion:reduce) { *, *::before { transition:none !important; animation:none !important; } }
 </style>
 </head>
@@ -256,9 +270,22 @@
   </section>
 
   <section id="fila" hidden>
+    <h2>Modo festa</h2>
+    <p class="dica" id="festaDica">O app sorteia quem canta e qual música, e soma os pontos de cada pessoa até o fim da festa.</p>
+    <p id="festaInicio"><button class="botao forte" id="comecarFesta">Começar uma festa</button></p>
+    <div id="festaAtiva" hidden>
+      <div class="pessoas" id="festaPessoas"></div>
+      <form id="festaForm" class="linha-nome"><input id="festaNome" placeholder="Nome de quem vai cantar" autocomplete="off" aria-label="Nome de quem vai cantar"><button class="botao">Adicionar</button></form>
+      <div class="linha-botoes"><button class="botao forte" id="sortear">Sortear e cantar</button><button class="botao" id="encerrarFesta">Encerrar a festa</button></div>
+      <h3>Placar da noite</h3>
+      <ol class="lista" id="placarNoite"></ol>
+    </div>
     <h2>Fila</h2>
     <ol class="lista" id="listaFila"></ol>
-    <p class="rodape-lista"><button class="botao forte" id="comecar"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button></p>
+    <p class="rodape-lista linha-botoes"><button class="botao forte" id="comecar"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button><button class="botao" id="salvarPlaylist">Salvar a fila como playlist</button></p>
+    <h2>Playlists</h2>
+    <p class="dica">Toque no ▶ de uma playlist para pôr todas as músicas dela na fila.</p>
+    <ul class="lista" id="listaPlaylists"></ul>
   </section>
 
   <section id="historico" hidden>
@@ -335,6 +362,7 @@
     <video id="player" playsinline hidden></video>
     <div id="letra" aria-live="off"></div>
   </div>
+  <div id="contagem" hidden aria-live="assertive"></div>
   <div class="dock">
     <div id="barra"><div id="prog"></div></div>
     <div class="controles">
@@ -558,7 +586,7 @@ function pedirCantor(m, acao) {
   $('#nomeCantor').value = ultimoCantor;
   $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${avatar(n)}${esc(n)}</button>`).join('');
   $('#btnCantor').textContent = acao === 'cantar' ? 'Cantar agora' : 'Pôr na fila';
-  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = false; campoNome = '#nomeCantor';
+  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = !!m.playlist; campoNome = '#nomeCantor';
   $('#dlgCantor').showModal(); $('#nomeCantor').select();
 }
 $('#batalhaBtn').onclick = () => { $('#batalha').hidden = false; $('#batalhaBtn').hidden = true; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus(); };
@@ -572,6 +600,7 @@ function confirmarCantor() {
   }
   ultimoCantor = cantor; gravar('ultimoCantor', cantor);
   $('#dlgCantor').close();
+  if (m.playlist) { m.playlist.forEach(mm => fila.push({ m: mm, cantor })); renderFila(); return avisar(`${m.playlist.length} músicas de ${m.titulo} entraram na fila`); }
   const item = cantor2 ? { m, cantor, cantor2 } : { m, cantor };
   if (acao === 'cantar') { fila.unshift(item); tocarFila(); }
   else { fila.push(item); renderFila(); avisar(`${m.titulo} entrou na fila`); }
@@ -616,7 +645,61 @@ $('#fotoArquivo').onchange = async e => {
 
 // ---------- Histórico e ranking ----------
 let historico = ler('historico', []);
-function salvarHist() { gravar('historico', historico); renderHist(); }
+function salvarHist() { gravar('historico', historico); renderHist(); renderFesta(); }
+let festa = ler('festa', null); // { inicio, pessoas: [] } enquanto há uma festa
+const salvarFesta = () => { gravar('festa', festa); renderFesta(); };
+const daNoite = () => festa ? historico.filter(h => h.quando >= festa.inicio) : [];
+const placarNoite = () => ranking(daNoite()).sort((a, b) => b.soma - a.soma || b.melhor - a.melhor); // vence quem soma mais pontos
+function renderFesta() {
+  if (!$('#festaAtiva')) return;
+  $('#festaInicio').hidden = !!festa; $('#festaAtiva').hidden = !festa;
+  if (!festa) return;
+  $('#festaPessoas').innerHTML = festa.pessoas.length ? festa.pessoas.map((n, i) =>
+    `<button type="button" class="chip" data-tirar-pessoa="${i}" title="Tirar ${esc(n)} da festa">${avatar(n)}${esc(n)} ✕</button>`).join('')
+    : '<span class="dica">Adicione quem vai cantar.</span>';
+  const pl = placarNoite();
+  $('#placarNoite').innerHTML = pl.length ? pl.map((r, i) => `
+    <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span><span class="avatar-btn">${avatar(r.nome)}</span>
+      <span class="textos"><b>${esc(r.nome)}</b><small>${r.n} música${r.n > 1 ? 's' : ''}, melhor nota ${r.melhor}</small></span>
+      <span class="placar" title="Pontos da noite">${r.soma}</span></li>`).join('')
+    : '<li class="vazio">Os pontos aparecem quando alguém terminar uma música com o microfone ligado.</li>';
+}
+// sorteio justo: quem cantou menos na noite vai primeiro; a música é uma que ainda não tocou na festa
+function sortearVez(pessoas, cantadas, catalogo, ultimo) {
+  const conta = n => cantadas.filter(c => c.toLowerCase() === n.toLowerCase()).length;
+  const menor = Math.min(...pessoas.map(conta));
+  let vez = pessoas.filter(n => conta(n) === menor);
+  if (vez.length > 1) vez = vez.filter(n => n.toLowerCase() !== (ultimo || '').toLowerCase());
+  const sorteia = l => l[Math.floor(Math.random() * l.length)];
+  return { cantor: sorteia(vez), m: sorteia(catalogo) };
+}
+console.assert(sortearVez(['Ana', 'Beto'], ['Ana'], [1], 'Ana').cantor === 'Beto' &&
+  sortearVez(['Ana', 'Beto'], ['Ana', 'Beto'], [1], 'Beto').cantor === 'Ana', 'sortearVez');
+$('#comecarFesta').onclick = () => { festa = { inicio: Date.now(), pessoas: nomesRecentes() }; salvarFesta(); avisar('A festa começou!'); };
+$('#festaForm').onsubmit = e => {
+  e.preventDefault();
+  const n = $('#festaNome').value.trim(); if (!n) return;
+  if (!festa.pessoas.some(p => p.toLowerCase() === n.toLowerCase())) festa.pessoas.push(n);
+  $('#festaNome').value = ''; salvarFesta();
+};
+$('#festaPessoas').onclick = e => { const b = e.target.closest('[data-tirar-pessoa]'); if (b) { festa.pessoas.splice(+b.dataset.tirarPessoa, 1); salvarFesta(); } };
+$('#sortear').onclick = () => {
+  if (!festa.pessoas.length) return avisar('Adicione pelo menos uma pessoa na festa.', true);
+  if (!catalogo.length) return avisar('O catálogo está vazio.', true);
+  const noite = daNoite(), tocadas = new Set(noite.map(h => h.codigo));
+  const cantadas = [...noite.map(h => h.cantor), ...fila.flatMap(f => [f.cantor, f.cantor2])].filter(Boolean);
+  const novas = catalogo.filter(m => !tocadas.has(m.codigo));
+  const { cantor, m } = sortearVez(festa.pessoas, cantadas, novas.length ? novas : catalogo, noite[0]?.cantor);
+  fila.unshift({ m, cantor }); tocarFila();
+  avisar(`Sorteio: ${cantor} canta ${m.titulo}`);
+};
+$('#encerrarFesta').onclick = () => {
+  const pl = placarNoite();
+  festa = null; salvarFesta();
+  if (!pl.length) return avisar('Festa encerrada');
+  const [c] = pl;
+  folha(`${c.nome} venceu a festa com ${c.soma} pontos!`, [{ rotulo: 'Fechar', icone: 'close', fn: () => {} }]);
+};
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 // ranking: maior nota de cada cantor; desempate pela média e depois por quem cantou mais
 function ranking(lista = historico) {
@@ -725,6 +808,7 @@ async function carregar() {
   render(); // mostra as demos já, mesmo se o banco local falhar
   try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll())]; render(); }
   catch (e) { console.warn('Banco local indisponível; só as demos aparecem.', e); }
+  renderPlaylists();
 }
 function linhaMusica(m, i) {
   const c = esc(m.codigo), fav = favs.has(m.codigo);
@@ -803,6 +887,48 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => abrirAba(
 
 // ---------- Fila ----------
 const fila = [];
+// ---------- Playlists (listas de músicas que entram na fila de uma vez) ----------
+let playlists = ler('playlists', null) ?? [{ nome: 'Cantigas de roda', codigos: ['10001', '10002'] }];
+const salvarPlaylists = () => { gravar('playlists', playlists); renderPlaylists(); };
+const musicasDa = pl => pl.codigos.map(c => catalogo.find(m => m.codigo === c)).filter(Boolean); // música apagada some da playlist
+function renderPlaylists() {
+  $('#listaPlaylists').innerHTML = playlists.length ? playlists.map((pl, i) => {
+    const n = musicasDa(pl).length;
+    return `<li class="item"><button class="mini" data-pl-fila="${i}" title="Pôr na fila" aria-label="Pôr a playlist ${esc(pl.nome)} na fila">${ic('play')}</button>
+      <span class="textos"><b>${esc(pl.nome)}</b><small>${n} música${n === 1 ? '' : 's'}</small></span>
+      <button class="mini" data-pl-mais="${i}" title="Mais opções" aria-label="Mais opções da playlist ${esc(pl.nome)}">${ic('more')}</button></li>`;
+  }).join('') : '<li class="vazio">Nenhuma playlist ainda. Monte a fila e toque em Salvar a fila como playlist.</li>';
+}
+$('#listaPlaylists').onclick = e => {
+  const f = e.target.closest('[data-pl-fila]'), mais = e.target.closest('[data-pl-mais]');
+  if (f) {
+    const pl = playlists[f.dataset.plFila], musicas = musicasDa(pl);
+    if (!musicas.length) return avisar('Esta playlist não tem músicas do catálogo.', true);
+    pedirCantor({ titulo: pl.nome, playlist: musicas }, 'fila');
+  }
+  if (mais) {
+    const i = +mais.dataset.plMais, pl = playlists[i];
+    folha(pl.nome, [
+      { rotulo: 'Trocar pelas músicas da fila', icone: 'queue', fn: () => {
+        if (!fila.length) return avisar('A fila está vazia.', true);
+        pl.codigos = [...new Set(fila.map(f => f.m.codigo))]; salvarPlaylists(); avisar(`${pl.nome} atualizada`);
+      } },
+      { rotulo: 'Apagar a playlist', icone: 'trash', perigo: true, fn: () => {
+        if (!confirm(`Apagar a playlist ${pl.nome}? As músicas continuam no catálogo.`)) return;
+        playlists.splice(i, 1); salvarPlaylists(); avisar('Playlist apagada');
+      } },
+    ]);
+  }
+};
+$('#salvarPlaylist').onclick = () => {
+  const nome = prompt('Nome da playlist (por exemplo: Aniversário da vó)')?.trim();
+  if (!nome) return;
+  const codigos = [...new Set(fila.map(f => f.m.codigo))];
+  const igual = playlists.find(p => p.nome.toLowerCase() === nome.toLowerCase());
+  if (igual) igual.codigos = codigos; else playlists.push({ nome, codigos });
+  salvarPlaylists(); avisar(`Playlist ${nome} salva com ${codigos.length} música${codigos.length === 1 ? '' : 's'}`);
+};
+
 function renderFila() {
   const p = fila[0];
   $('#nFila').textContent = fila.length; $('#nFila').hidden = !fila.length;
@@ -815,7 +941,8 @@ function renderFila() {
       <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span>
       <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
     : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
-  $('#comecar').hidden = !fila.length;
+  $('#comecar').hidden = $('#salvarPlaylist').hidden = !fila.length;
+  renderFesta();
 }
 $('#listaFila').onclick = e => { const i = e.target.closest('[data-tirar]')?.dataset.tirar; if (i != null) { fila.splice(+i, 1); renderFila(); } };
 $('#comecar').onclick = $('#comecarFaixa').onclick = () => fila.length && tocarFila();
@@ -878,7 +1005,7 @@ $('#importarLote').onclick = async () => {
 };
 
 // ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
-const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos'];
+const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos', 'playlists'];
 async function salvarBackup() {
   const musicas = await loja('readonly', s => s.getAll()), partes = [];
   let pos = 0;
@@ -906,12 +1033,14 @@ function juntarDados(a, b, mapa) {
   const historico = [...(a.historico || []), ...(b.historico || []).filter(h => !vistos.has(h.quando + '|' + h.cantor)).map(h => ({ ...h, codigo: cod(h.codigo) }))]
     .sort((x, y) => y.quando - x.quando).slice(0, 300);
   const fotos = { ...(b.fotos || {}), ...(a.fotos || {}) }; // a foto que já está no aparelho fica
-  return { favs, vezes, tons, pedidos, historico, fotos };
+  const playlists = [...(a.playlists || [])];
+  for (const p of b.playlists || []) if (!playlists.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) playlists.push({ nome: p.nome, codigos: p.codigos.map(cod).filter(Boolean) });
+  return { favs, vezes, tons, pedidos, historico, fotos, playlists };
 }
 console.assert(JSON.stringify(juntarDados(
   { favs: ['10001'], vezes: { 10001: 2 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }] },
   { favs: ['20001'], vezes: { 10001: 5, 20001: 1, 20009: 3 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }, { quando: 2, cantor: 'B', codigo: '20001' }] },
-  { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}],"fotos":{}}', 'juntarDados');
+  { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}],"fotos":{},"playlists":[]}', 'juntarDados');
 async function restaurarBackup(arquivo) {
   const ini = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
   if (ini.length < 8 || new TextDecoder().decode(ini.slice(0, 4)) !== 'CNT1') return avisar('Este arquivo não é um backup do Cantoria.', true);
@@ -940,6 +1069,7 @@ async function restaurarBackup(arquivo) {
   Object.assign(tons, j.tons); gravar('tons', tons);
   pedidos = j.pedidos; salvarPedidos();
   fotos = j.fotos; gravar('fotos', fotos);
+  playlists = j.playlists; salvarPlaylists();
   historico = j.historico; salvarHist();
   await carregar();
   const iguais = cab.musicas.length - novas;
@@ -1121,18 +1251,39 @@ function botaoPausa() {
   const rotulo = pausado ? 'Continuar' : 'Pausar';
   $('#pausa').innerHTML = ic(pausado ? 'play' : 'pause'); $('#pausa').setAttribute('aria-label', rotulo); $('#pausa').title = rotulo;
 }
+let tamLetra = ler('tamLetra', 0), contraste = ler('contraste', false);
+function aplicarVisual() { $('#palco').dataset.tam = tamLetra; document.documentElement.classList.toggle('contraste', contraste); }
+aplicarVisual();
+let sessaoPalco = 0; // muda quando o palco fecha ou outra música começa: a contagem antiga não continua
+async function contagem(sessao) {
+  $('#contagem').hidden = false;
+  for (const n of [3, 2, 1]) {
+    $('#contagem').innerHTML = `<span>${n}</span>`;
+    await new Promise(ok => setTimeout(ok, 900));
+    if (sessao !== sessaoPalco) break;
+  }
+  $('#contagem').hidden = true;
+  return sessao === sessaoPalco;
+}
 async function tocarFila() {
   clearTimeout(timerNota);
+  const sessao = ++sessaoPalco;
   const saida = await cadeia();
   const item = fila.shift(); renderFila();
   if (!item) return fecharPalco();
+  cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
+  $('#player').hidden = true;
   $('#pTitulo').textContent = item.m.titulo;
   $('#pQuem').textContent = item.cantor2 ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor || 'você'}`;
   $('#duelo').hidden = !item.cantor2; $('#letra').classList.remove('vez-b');
   vezes[item.m.codigo] = (vezes[item.m.codigo] || 0) + 1; gravar('vezes', vezes);
   render();
   pausado = false; botaoPausa();
+  const primeira = item.m.demo ? item.m.demo[0][0] : item.m.letra?.find(l => l.texto)?.texto; // mostra a 1ª linha enquanto conta
+  $('#letra').hidden = !primeira; $('#letra').innerHTML = primeira ? `<div class="linha espera">Prepare a voz…</div><div class="linha prox">${esc(primeira)}</div>` : '';
+  $('#prog').style.width = '0%';
+  if (!await contagem(sessao)) return;
   const tocador = item.m.demo ? tocadorDemo(item.m, saida) : tocadorArquivo(item.m, saida);
   const semLetra = !tocador.letra.length; // vídeo com a letra já na imagem
   if (semLetra) tocador.letra = [{ t: 0, texto: '♪' }];
@@ -1288,7 +1439,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 ] : [];
 
 function fecharPalco() {
-  clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  sessaoPalco++; clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
@@ -1311,6 +1462,8 @@ $('#maisPalco').onclick = () => folha('Opções', [
   { rotulo: eco ? 'Desligar eco na caixa' : 'Ligar eco na caixa (use fone)', icone: 'echo', fn: () => {
     eco = !eco; if (mic) mic.saida.gain.value = eco ? 1 : 0; avisar(eco ? 'Eco ligado' : 'Eco desligado');
   } },
+  { rotulo: ['Letra maior', 'Letra enorme', 'Letra no tamanho normal'][tamLetra], icone: 'plus', fn: () => { tamLetra = (tamLetra + 1) % 3; gravar('tamLetra', tamLetra); aplicarVisual(); } },
+  { rotulo: contraste ? 'Desligar alto contraste' : 'Alto contraste', icone: 'note', fn: () => { contraste = !contraste; gravar('contraste', contraste); aplicarVisual(); } },
   { rotulo: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', icone: 'expand', fn: telaCheia },
   { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
 ]);
