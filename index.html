@@ -190,6 +190,11 @@
 
   /* nota no fim */
   #nota { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; background:rgba(15,46,42,.95); }
+  .avatar { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%; overflow:hidden; font-weight:800; font-size:.95rem; color:var(--escuro); object-fit:cover; }
+  .avatar-btn { flex:none; margin-right:10px; padding:0; border:0; border-radius:50%; background:none; }
+  .avatar-btn:hover .avatar { outline:3px solid var(--mostarda); outline-offset:2px; }
+  .chip .avatar { width:24px; height:24px; margin:-4px 6px -4px -10px; font-size:.65rem; display:inline-grid; vertical-align:middle; }
+  #notaFoto .avatar { width:96px; height:96px; margin-bottom:6px; font-size:2rem; }
   #notaCantor { margin:0; font-weight:700; font-size:1.3rem; }
   #notaNum { font-weight:800; font-size:clamp(7rem,26vw,14rem); line-height:.9; letter-spacing:-.06em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
   #notaDetalhe { margin:4px 0 0; color:var(--apagado); font-variant-numeric:tabular-nums; }
@@ -345,7 +350,9 @@
     </div>
   </div>
   <div id="nota" hidden>
+    <div id="notaFoto"></div>
     <p id="notaCantor"></p>
+    <input type="file" id="fotoArquivo" accept="image/*" hidden>
     <div id="notaNum"></div>
     <p id="notaDetalhe"></p>
     <p id="notaMsg"></p>
@@ -549,7 +556,7 @@ function pedirCantor(m, acao) {
   pendente = { m, acao };
   $('#dlgCantorMusica').textContent = m.titulo;
   $('#nomeCantor').value = ultimoCantor;
-  $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${avatar(n)}${esc(n)}</button>`).join('');
   $('#btnCantor').textContent = acao === 'cantar' ? 'Cantar agora' : 'Pôr na fila';
   $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = false; campoNome = '#nomeCantor';
   $('#dlgCantor').showModal(); $('#nomeCantor').select();
@@ -571,10 +578,40 @@ function confirmarCantor() {
 }
 $('#formCantor').onsubmit = e => { e.preventDefault(); confirmarCantor(); };
 $('#recentes').onclick = e => { // toque no nome: preenche; fora da batalha já começa
-  const n = e.target.dataset.nome; if (!n) return;
+  const n = e.target.closest('[data-nome]')?.dataset.nome; if (!n) return;
   $(campoNome).value = n;
   if ($('#batalha').hidden) confirmarCantor();
   else if (campoNome === '#nomeCantor') { campoNome = '#nomeCantor2'; $('#nomeCantor2').focus(); }
+};
+
+// ---------- Perfis com foto (guardadas pelo nome, em tamanho pequeno) ----------
+let fotos = ler('fotos', {});
+const CORES = ['var(--mostarda)', 'var(--coral)', 'var(--menta)', 'var(--creme)'];
+function avatar(nome) { // foto da pessoa, ou um círculo colorido com as iniciais
+  const n = (nome || '').trim(), foto = fotos[n.toLowerCase()];
+  if (foto) return `<img class="avatar" src="${foto}" alt="">`;
+  const iniciais = n.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const cor = CORES[[...n.toLowerCase()].reduce((s, c) => s + c.charCodeAt(0), 0) % CORES.length];
+  return `<span class="avatar" style="background:${cor}" aria-hidden="true">${esc(iniciais)}</span>`;
+}
+async function reduzirFoto(arq) { // corta no centro em quadrado e reduz para 160 px
+  const img = await createImageBitmap(arq), lado = Math.min(img.width, img.height), c = document.createElement('canvas');
+  c.width = c.height = 160;
+  c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 160, 160);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+let fotoDe = '';
+function escolherFoto(nome) {
+  fotoDe = nome;
+  const acoes = [{ rotulo: fotos[nome.toLowerCase()] ? 'Trocar a foto' : 'Escolher uma foto', icone: 'plus', fn: () => $('#fotoArquivo').click() }];
+  if (fotos[nome.toLowerCase()]) acoes.push({ rotulo: 'Tirar a foto', icone: 'trash', perigo: true, fn: () => { delete fotos[nome.toLowerCase()]; gravar('fotos', fotos); renderHist(); avisar('Foto removida'); } });
+  folha(nome, acoes);
+}
+$('#fotoArquivo').onchange = async e => {
+  const arq = e.target.files[0]; e.target.value = '';
+  if (!arq) return;
+  try { fotos[fotoDe.toLowerCase()] = await reduzirFoto(arq); gravar('fotos', fotos); renderHist(); avisar(`Foto de ${fotoDe} salva`); }
+  catch { avisar('Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.', true); }
 };
 
 // ---------- Histórico e ranking ----------
@@ -600,6 +637,7 @@ function renderHist() {
   const rk = ranking();
   $('#ranking').innerHTML = rk.length ? rk.map((r, i) => `
     <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span>
+      <button class="avatar-btn" data-foto="${esc(r.nome)}" title="Foto de ${esc(r.nome)}" aria-label="Foto de ${esc(r.nome)}">${avatar(r.nome)}</button>
       <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small></span>
       <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
@@ -610,6 +648,7 @@ function renderHist() {
     : '<li class="vazio">Nenhuma música cantada até o fim ainda. Quando uma terminar, ela aparece aqui com a nota.</li>';
   $('#limparHist').hidden = !historico.length;
 }
+$('#ranking').onclick = e => { const b = e.target.closest('[data-foto]'); if (b) escolherFoto(b.dataset.foto); };
 $('#listaHist').onclick = e => {
   const h = historico[e.target.closest('[data-denovo]')?.dataset.denovo]; if (!h) return;
   fila.unshift({ m: catalogo.find(m => m.codigo === h.codigo), cantor: h.cantor }); tocarFila();
@@ -839,7 +878,7 @@ $('#importarLote').onclick = async () => {
 };
 
 // ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
-const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico'];
+const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos'];
 async function salvarBackup() {
   const musicas = await loja('readonly', s => s.getAll()), partes = [];
   let pos = 0;
@@ -866,12 +905,13 @@ function juntarDados(a, b, mapa) {
   const vistos = new Set((a.historico || []).map(h => h.quando + '|' + h.cantor));
   const historico = [...(a.historico || []), ...(b.historico || []).filter(h => !vistos.has(h.quando + '|' + h.cantor)).map(h => ({ ...h, codigo: cod(h.codigo) }))]
     .sort((x, y) => y.quando - x.quando).slice(0, 300);
-  return { favs, vezes, tons, pedidos, historico };
+  const fotos = { ...(b.fotos || {}), ...(a.fotos || {}) }; // a foto que já está no aparelho fica
+  return { favs, vezes, tons, pedidos, historico, fotos };
 }
 console.assert(JSON.stringify(juntarDados(
   { favs: ['10001'], vezes: { 10001: 2 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }] },
   { favs: ['20001'], vezes: { 10001: 5, 20001: 1, 20009: 3 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }, { quando: 2, cantor: 'B', codigo: '20001' }] },
-  { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}]}', 'juntarDados');
+  { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}],"fotos":{}}', 'juntarDados');
 async function restaurarBackup(arquivo) {
   const ini = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
   if (ini.length < 8 || new TextDecoder().decode(ini.slice(0, 4)) !== 'CNT1') return avisar('Este arquivo não é um backup do Cantoria.', true);
@@ -899,6 +939,7 @@ async function restaurarBackup(arquivo) {
   Object.assign(vezes, j.vezes); gravar('vezes', vezes);
   Object.assign(tons, j.tons); gravar('tons', tons);
   pedidos = j.pedidos; salvarPedidos();
+  fotos = j.fotos; gravar('fotos', fotos);
   historico = j.historico; salvarHist();
   await carregar();
   const iguais = cab.musicas.length - novas;
@@ -1163,6 +1204,7 @@ function terminar() {
   historico.length = Math.min(historico.length, 300); // shortcut: guarda só as 300 últimas; aumentar se a família quiser mais
   salvarHist();
   $('#notaCantor').textContent = item.cantor || '';
+  $('#notaFoto').innerHTML = item.cantor ? avatar(item.cantor) : '';
   if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
   $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}`;
   $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' :
@@ -1192,6 +1234,7 @@ function fimBatalha(item, tocador, placar, dono) {
   salvarHist();
   const semNota = a.nota == null && b.nota == null, na = a.nota ?? -1, nb = b.nota ?? -1;
   $('#notaCantor').textContent = semNota ? '' : na === nb ? 'Empate!' : `${na > nb ? item.cantor : item.cantor2} venceu!`;
+  $('#notaFoto').innerHTML = semNota || na === nb ? '' : avatar(na > nb ? item.cantor : item.cantor2);
   if (semNota) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), Math.max(na, nb));
   $('#notaDetalhe').textContent = semNota ? '' : `${item.cantor} ${a.nota ?? '–'} × ${b.nota ?? '–'} ${item.cantor2}`;
   $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' :
