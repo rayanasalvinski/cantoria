@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0F2E2A">
+<meta name="theme-color" content="#0B221E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
 <style>
   :root {
-    --fundo:#0F2E2A; --sup:#1B4A42; --sup2:#24594F; --mostarda:#F2B33D; --coral:#FF7A5C; --creme:#F6EFE3; --menta:#8FDCC0;
+    --fundo:#0B221E; --sup:#153A33; --sup2:#1E4A41; --mostarda:#F2B33D; --coral:#FF7A5C; --creme:#F6EFE3; --menta:#8FDCC0;
     --apagado:rgba(246,239,227,.66); --linha:rgba(246,239,227,.12); --escuro:#1d1606;
     --fonte:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
   }
@@ -41,7 +41,7 @@
   .botao.forte:hover { background:#f7c25e; }
 
   /* topo */
-  .topo { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 20px; padding-top:max(12px, env(safe-area-inset-top)); background:rgba(15,46,42,.94); backdrop-filter:blur(10px); }
+  .topo { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 20px; padding-top:max(12px, env(safe-area-inset-top)); background:rgba(11,34,30,.94); backdrop-filter:blur(10px); }
   .marca { flex:1; display:flex; align-items:center; gap:8px; margin:0; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; }
   .marca .ic { width:26px; height:26px; color:var(--mostarda); }
 
@@ -118,7 +118,7 @@
   @media (min-width:640px) { .linha-pedido { grid-template-columns:2fr 2fr 1.4fr auto; } .linha-pedido input:first-child, .linha-pedido .botao { grid-column:auto; } }
 
   /* barra de baixo */
-  #barraBaixo { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(15,46,42,.94); backdrop-filter:blur(12px); border-top:1px solid var(--linha); }
+  #barraBaixo { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(11,34,30,.94); backdrop-filter:blur(12px); border-top:1px solid var(--linha); }
   #barraBaixo button { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:62px; padding:6px 4px; border:0; border-radius:14px; background:none; color:var(--apagado); font-size:.76rem; font-weight:700; }
   #barraBaixo button.ativo { color:var(--mostarda); }
   #barraBaixo button.ativo .ic { stroke-width:2.4; }
@@ -200,7 +200,7 @@
   #mic[aria-pressed=true] { background:var(--coral); color:#2a0d06; }
 
   /* nota no fim */
-  #nota { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; background:rgba(15,46,42,.95); }
+  #nota { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; background:rgba(11,34,30,.95); }
   .avatar { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%; overflow:hidden; font-weight:800; font-size:.95rem; color:var(--escuro); object-fit:cover; }
   .avatar-btn { flex:none; margin-right:10px; padding:0; border:0; border-radius:50%; background:none; }
   .avatar-btn:hover .avatar { outline:3px solid var(--mostarda); outline-offset:2px; }
