@@ -289,6 +289,13 @@
       <button type="button" class="botao" id="btnMarcar">Marcar a letra tocando</button>
       <button class="botao forte">Salvar no catálogo</button>
     </form>
+    <h2>Importar várias de uma vez</h2>
+    <p class="dica">Escolha vários vídeos ou áudios juntos. O nome do arquivo vira o nome da música: use "Artista - Título", por exemplo <code>Luiz Gonzaga - Asa Branca.mp4</code>. Se junto houver um arquivo .lrc com o mesmo nome, ele vira a letra.</p>
+    <div class="formulario">
+      <label>Categoria de todas <select id="catLote"></select></label>
+      <label>Arquivos <input type="file" id="arquivosLote" multiple accept="video/*,audio/*,.lrc"></label>
+      <button class="botao forte" id="importarLote">Importar</button>
+    </div>
     <p class="dica">As músicas ficam salvas só neste navegador. Dá para achar letras prontas em arquivos .lrc na internet.</p>
     <h2>Backup</h2>
     <p class="dica">Guarde tudo num arquivo só (músicas, letras, melodias, favoritas, histórico e ranking) para levar a outro aparelho ou não perder nada. Ao restaurar, o app junta o backup com o que já existe aqui: nada é apagado.</p>
@@ -434,7 +441,8 @@ function avisar(msg, erro = false) {
 
 const CATS = ['Premium de Músicas','Sertanejo','Modão e Clássicos','Gospel','Gospel Premium','Forró e Piseiro','Pagode','Infantil','Internacional','Outros'];
 const TOP = 'Top 30', NOVAS = 'Novas', FAV = 'Favoritas';
-$('select[name=categoria]').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+$('select[name=categoria]').innerHTML = $('#catLote').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+$('#catLote').value = 'Outros';
 const favs = new Set(ler('favs', []));
 const salvarFavs = () => gravar('favs', [...favs]);
 const vezes = ler('vezes', {}); // quantas vezes cada música foi cantada
@@ -794,6 +802,40 @@ $('#btnMarcar').onclick = () => {
   const f = $('#form'), arquivo = f.audio.files[0];
   if (!arquivo) return avisar('Escolha primeiro o vídeo ou áudio da música.', true);
   abrirMarcar(arquivo, f.lrc.value, letra => { f.lrc.value = paraLRC(letra); avisar('Letra marcada. Agora é só salvar.'); });
+};
+
+// ---------- Importar várias músicas de uma vez ----------
+const nomeDoArquivo = n => { // "Artista - Título.mp4" -> { artista, titulo }
+  const base = n.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/\s*\(\d+\)$/, '').trim(), i = base.indexOf(' - '); // tira o " (2)" de cópias
+  return i > 0 ? { artista: base.slice(0, i).trim(), titulo: base.slice(i + 3).trim() } : { artista: 'Desconhecido', titulo: base };
+};
+console.assert(JSON.stringify([nomeDoArquivo('Luiz Gonzaga - Asa Branca.mp4'), nomeDoArquivo('asa_branca (2).mp3')]) ===
+  '[{"artista":"Luiz Gonzaga","titulo":"Asa Branca"},{"artista":"Desconhecido","titulo":"asa branca"}]', 'nomeDoArquivo');
+const ehMidia = a => /^(audio|video)\//.test(a.type) || /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|wav|ogg|flac)$/i.test(a.name);
+$('#importarLote').onclick = async () => {
+  const arqs = [...$('#arquivosLote').files];
+  if (!arqs.length) return avisar('Escolha os arquivos primeiro.', true);
+  const base = n => n.replace(/\.[^.]+$/, '').toLowerCase();
+  const lrcs = Object.fromEntries(await Promise.all(arqs.filter(a => /\.lrc$/i.test(a.name)).map(async a => [base(a.name), parseLRC(await a.text())])));
+  const midias = arqs.filter(ehMidia);
+  if (!midias.length) return avisar('Nenhum vídeo ou áudio entre os arquivos escolhidos.', true);
+  avisar(`Importando ${midias.length} música${midias.length > 1 ? 's' : ''}…`);
+  let maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000)), novas = 0, repetidas = 0, semLetra = 0;
+  const titulos = [];
+  for (const a of midias) {
+    const { titulo, artista } = nomeDoArquivo(a.name);
+    if (catalogo.some(m => semAcento(m.titulo) === semAcento(titulo) && semAcento(m.artista) === semAcento(artista))) { repetidas++; continue; }
+    const letra = lrcs[base(a.name)] || [], video = a.type.startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(a.name);
+    if (!letra.length && !video) semLetra++;
+    await loja('readwrite', s => s.put({ codigo: String(++maior), titulo, artista, categoria: $('#catLote').value, criada: Date.now(), audio: a, letra }));
+    catalogo.push({ codigo: String(maior), titulo, artista }); // evita repetir a mesma música dentro do lote
+    titulos.push(titulo.toLowerCase()); novas++;
+  }
+  pedidos = pedidos.filter(p => !titulos.includes(p.titulo.toLowerCase())); salvarPedidos();
+  $('#arquivosLote').value = ''; await carregar();
+  avisar(`${novas} música${novas === 1 ? ' importada' : 's importadas'}` + (repetidas ? `, ${repetidas} já existia${repetidas > 1 ? 'm' : ''}` : '') +
+    (semLetra ? `. ${semLetra} áudio${semLetra > 1 ? 's' : ''} sem letra: use Marcar a letra tocando no ⋯.` : '.'));
+  abrirAba('catalogo', NOVAS);
 };
 
 // ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
