@@ -142,6 +142,21 @@
   dialog ul { padding-left:20px; } dialog li { margin-bottom:10px; }
   .recentes { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
   #ctlCodigo { margin:6px 0; font-weight:800; font-size:clamp(3.4rem,14vw,5rem); letter-spacing:.12em; color:var(--mostarda); text-align:center; }
+  #espera { position:fixed; inset:0; z-index:4; overflow:auto; display:grid; grid-template-rows:auto 1fr; gap:clamp(16px,3vw,40px); padding:clamp(16px,3vw,48px);
+    background:radial-gradient(ellipse at 50% -10%, rgba(242,179,61,.18), transparent 60%) var(--fundo); }
+  .esp-topo { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .esp-marca { font-weight:800; font-size:clamp(1.5rem,3.2vw,3rem); color:var(--mostarda); letter-spacing:-.02em; }
+  .esp-corpo { display:grid; grid-template-columns:1.3fr 1fr; gap:clamp(16px,4vw,72px); align-items:start; }
+  @media (max-width:760px) { .esp-corpo { grid-template-columns:1fr; } }
+  #espera h2 { font-size:clamp(1.2rem,2.4vw,2.2rem); margin:0 0 10px; }
+  #espera .lista .item { font-size:clamp(1rem,1.9vw,1.7rem); }
+  #espPlacarBox { margin-top:clamp(16px,3vw,40px); }
+  #espEntrar { background:var(--sup); border-radius:28px; padding:clamp(16px,3vw,40px); text-align:center; }
+  #espQR { width:min(100%,340px); margin:0 auto; padding:12px; border-radius:18px; background:#fff; }
+  #espQR svg { display:block; width:100%; height:auto; }
+  #espCodigo { margin:14px 0 4px; font-weight:800; font-size:clamp(2.4rem,7vw,6rem); letter-spacing:.14em; color:var(--mostarda); line-height:1; }
+  #espUrl { color:var(--apagado); }
+  #espUrl b { word-break:break-all; color:var(--creme); }
   #ctlQR { width:200px; margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
   #ctlQR svg { display:block; width:100%; height:auto; }
   #ctlUrl { text-align:center; word-break:break-all; }
@@ -377,6 +392,19 @@
   <button data-aba="pedidos"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Pedidos<b class="selo" id="nPed" hidden></b></button>
 </nav>
 
+<div id="espera" hidden aria-label="Tela de espera">
+  <div class="esp-topo"><span class="esp-marca">Cantoria</span>
+    <div class="linha-botoes"><button class="botao" id="esperaCheia">Tela cheia</button><button class="botao" id="esperaFechar">Fechar</button></div></div>
+  <div class="esp-corpo">
+    <div>
+      <h2>Próximos</h2>
+      <ol class="lista" id="espFila"></ol>
+      <p><button class="botao forte" id="espComecar" hidden>Começar a fila</button></p>
+      <div id="espPlacarBox" hidden><h2>Placar da noite</h2><ol class="lista" id="espPlacar"></ol></div>
+    </div>
+    <div id="espEntrar"></div>
+  </div>
+</div>
 <div id="palco" hidden>
   <div class="palco-topo">
     <div>
@@ -1799,6 +1827,7 @@ async function enviarTv() {
 $('#tvTopo').onclick = () => folha('TV e controle', [
   { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
   { rotulo: 'Controlar pelo celular', icone: 'queue', fn: abrirControleTV },
+  { rotulo: 'Tela de espera (fila e placar na TV)', icone: 'trophy', fn: () => { esperaLigada = true; renderEspera(); } },
   { rotulo: 'Usar este aparelho como controle', icone: 'play', fn: () => { $('#entrarCodigo').value = ''; $('#dlgEntrar').showModal(); } },
 ]);
 $('#tvCheia').onclick = () => { $('#dlgTv').close(); telaCheia(); };
@@ -1835,6 +1864,31 @@ const enviar = (canal, event, payload) => canal?.send({ type: 'broadcast', event
 const plural = n => `${n} celular${n > 1 ? 'es' : ''} já ${n > 1 ? 'entraram' : 'entrou'}.`;
 
 // lado da TV
+// tela de espera: entre as músicas, a TV mostra a fila, o placar da noite e como entrar pelo celular
+var esperaLigada = false, qrSvg = ''; // var: renderEspera pode rodar antes desta linha, ao abrir o app
+function renderEspera() {
+  const el = $('#espera'); if (!el) return;
+  el.hidden = !esperaLigada || !$('#palco').hidden;
+  if (el.hidden) return;
+  $('#espFila').innerHTML = fila.length ? fila.slice(0, 8).map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span></li>`).join('')
+    + (fila.length > 8 ? `<li class="vazio">e mais ${fila.length - 8}</li>` : '')
+    : '<li class="vazio">A fila está vazia. Escolha uma música pelo celular ou aqui na TV.</li>';
+  $('#espComecar').hidden = !fila.length;
+  const pl = festa ? placarNoite().slice(0, 5) : [];
+  $('#espPlacarBox').hidden = !pl.length;
+  $('#espPlacar').innerHTML = pl.map((r, i) => `<li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span><span class="textos"><b>${esc(r.nome)}</b></span><span class="placar">${r.soma}</span></li>`).join('');
+  $('#espEntrar').innerHTML = codigoTV
+    ? `<h2>Entre na fila pelo celular</h2>${qrSvg ? `<div id="espQR">${qrSvg}</div>` : ''}<p id="espCodigo">${codigoTV}</p>
+       <p id="espUrl">Leia o QR code ou abra <b>${esc(location.host + location.pathname)}</b>, toque no botão de TV e digite o código.</p>`
+    : `<h2>Entre na fila pelo celular</h2><p class="dica">Ligue o controle para cada pessoa escolher a música no próprio celular.</p>
+       <button class="botao forte" id="espLigar">Ligar o controle pelo celular</button>`;
+}
+$('#espera').onclick = e => {
+  if (e.target.id === 'espLigar') abrirControleTV();
+  if (e.target.id === 'espComecar' && fila.length) tocarFila();
+  if (e.target.id === 'esperaFechar') { esperaLigada = false; if (document.fullscreenElement === $('#espera')) document.exitFullscreen(); renderEspera(); }
+  if (e.target.id === 'esperaCheia') document.fullscreenElement ? document.exitFullscreen() : $('#espera').requestFullscreen();
+};
 let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
 async function abrirControleTV() {
   if (!canalTV) {
@@ -1852,16 +1906,18 @@ async function abrirControleTV() {
   try {
     const { default: qrcode } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm');
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-    $('#ctlQR').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('#ctlQR').hidden = false;
-  } catch (e) { console.warn(e); $('#ctlQR').hidden = true; } // sem QR, o código e o endereço continuam valendo
+    qrSvg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    $('#ctlQR').innerHTML = qrSvg; $('#ctlQR').hidden = false;
+  } catch (e) { console.warn(e); qrSvg = ''; $('#ctlQR').hidden = true; } // sem QR, o código e o endereço continuam valendo
+  esperaLigada = true; renderEspera(); // a TV passa a mostrar a fila e o QR entre as músicas
 }
 $('#ctlDesligar').onclick = async () => {
-  enviar(canalTV, 'fim', {}); const c = canalTV; canalTV = null; codigoTV = '';
+  enviar(canalTV, 'fim', {}); const c = canalTV; canalTV = null; codigoTV = ''; qrSvg = ''; renderEspera();
   $('#dlgControle').close(); if (c) await supa.removeChannel(c); avisar('Controle desligado');
 };
 const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor: quem(atual.item) } : null,
   fila: fila.map(f => ({ titulo: f.m.titulo, cantor: quem(f) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
-function enviarEstado() { if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
+function enviarEstado() { renderEspera(); if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
 function comandoRemoto(p) { // tudo que chega do celular é conferido antes de mexer em algo
   if (p?.tipo === 'reacao') return mostrarReacao(p.emoji); // reação tem limite próprio: não atrapalha pausar e pular
   if (p?.tipo === 'voto') return receberVoto(p);
