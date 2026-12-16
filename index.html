@@ -93,6 +93,21 @@
     .inicio-grade { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:32px; align-items:start; }
     .inicio-esq { position:sticky; top:84px; } .inicio-dir .campo-busca { margin-top:14px; }
   }
+  /* temas de ocasião */
+  #efeito { position:fixed; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; }
+  #efeito.em-cima { z-index:6; }
+  body[data-tema=natal] .palco-card { background:radial-gradient(110% 90% at 100% 0%, #FF8A7A 0%, transparent 55%), linear-gradient(150deg, #E8574A, #C2302F 60%, #8E1F24); color:#FFF6EC; }
+  body[data-tema=reveillon] .palco-card { background:radial-gradient(110% 90% at 100% 0%, #FFFFFF 0%, transparent 50%), linear-gradient(150deg, #FBE7A9, #E9C46A 55%, #C9962C); }
+  body[data-tema=junina] .palco-card { background:radial-gradient(110% 90% at 100% 0%, #FFD27A 0%, transparent 55%), linear-gradient(150deg, #F6A04D, #E36B2C 60%, #B8461B); }
+  body[data-tema=aniversario] .palco-card { background:radial-gradient(110% 90% at 100% 0%, #FFD1E3 0%, transparent 55%), linear-gradient(150deg, #FF9EC2, #F2668F 60%, #C93D6A); }
+  body[data-tema=natal] .palco-card .eq i { background:#FFF6EC; }
+  body[data-tema=natal] .palco-card .botao.escuro { background:#FFF6EC; color:#8E1F24; }
+  .tema-chip { display:inline-flex; align-items:center; gap:6px; margin-top:12px; min-height:40px; padding:0 16px; border:2px solid var(--linha); border-radius:999px; background:none; font-weight:700; }
+  .tema-chip:hover { border-color:var(--apagado); }
+  #bandeirinhas { position:sticky; top:68px; z-index:2; height:26px; margin-bottom:-26px; pointer-events:none;
+    background:conic-gradient(from 135deg at 50% 0, #E8574A 90deg, transparent 0) 0 0/36px 26px repeat-x,
+               conic-gradient(from 135deg at 50% 0, #F2B33D 90deg, transparent 0) 18px 0/36px 22px repeat-x;
+    -webkit-mask:linear-gradient(#000 0 0); }
   /* aba Músicas */
   #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
   .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
@@ -374,6 +389,8 @@
   <button class="botao forte" data-aba="adicionar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
 </header>
 
+<div id="bandeirinhas" aria-hidden="true" hidden></div>
+<canvas id="efeito" aria-hidden="true"></canvas>
 <main>
   <section id="catalogo"><div class="inicio-grade"><div class="inicio-esq">
     <div class="palco-card">
@@ -391,6 +408,7 @@
       <button class="atalho" id="atalhoTv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><b>Levar para a TV</b><small>Palco e tela de espera</small></button>
       <button class="atalho" id="atalhoGuia"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><b>Guia</b><small>Como usar cada parte</small></button>
     </div>
+    <button class="tema-chip" id="temaBtn"></button>
     <div id="maisCantadasBox" hidden><h2>Mais cantadas</h2><div class="capas" id="capas"></div></div>
     </div><div class="inicio-dir">
     <div class="campo-busca">
@@ -638,7 +656,8 @@
   <details><summary>Batalha e modo festa</summary>
     <ul><li><b>Batalha:</b> ao escolher quem canta, toque em <b>Batalha com outra pessoa</b>. Cada um canta uma linha e ganha quem tirar mais.</li>
       <li><b>Dupla:</b> toque em <b>Cantar em dupla</b> para duas pessoas cantarem juntas a música inteira. A nota é a mesma para as duas e entra no ranking de cada uma.</li>
-      <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li></ul></details>
+      <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li>
+      <li><b>Tema da festa:</b> na tela inicial, o botão <b>Tema</b> troca as cores, os efeitos e as piadinhas: Natal, Réveillon, festa junina ou aniversário (com o nome de quem faz anos). No automático, o app escolhe pela data.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
       <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim.</li>
@@ -1401,7 +1420,7 @@ function renderFila() {
   $('#proxInfo').textContent = p ? `Próxima: ${p.m.titulo}, com ${quem(p)}` : 'Fila vazia';
   $('#comecarFaixa').hidden = !p; $('#aleatoria').hidden = !!p;
   $('#palcoTitulo').textContent = p ? `${fila.length} na fila` : 'Quem canta agora?';
-  $('#palcoSub').textContent = p ? `Primeiro: ${quem(p)}, com ${p.m.titulo}.` : 'Ninguém na fila ainda. Escolha uma música ou deixe o app sortear.';
+  $('#palcoSub').textContent = p ? `Primeiro: ${quem(p)}, com ${p.m.titulo}.` : saudacaoTema();
   $('#listaFila').innerHTML = fila.length ? fila.map((f, i) => `
     <li class="item"><span class="pos">${i + 1}º</span>
       <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span>
@@ -1811,6 +1830,7 @@ async function contagem(sessao) {
   return sessao === sessaoPalco;
 }
 async function tocarFila() {
+  efeitos.limparFogos();
   fecharVotacao(); $('#cumpriu').hidden = true;
   clearInterval(timerNota);
   const sessao = ++sessaoPalco;
@@ -1924,6 +1944,102 @@ const PIADAS_BATALHA = [
   [30, ['{p}, a revanche está liberada. Vai precisar.', '{v} deu um show. {p} deu um susto.', 'Vitória de {v}! {p}, o chuveiro te espera para treinar.']],
 ];
 let ultimaPiada = '';
+// ---------- Temas de ocasião: cores, efeito na tela, saudação e piadas próprias ----------
+const TEMAS = {
+  natal: { nome: 'Natal', emoji: '🎄', efeito: 'neve', cores: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#E8574A', '#4FBF98', '#F2B33D'],
+    saudacao: 'Feliz Natal! Quem abre a cantoria?',
+    boas: ['O Papai Noel anotou: {n} vai ganhar presente!', 'Essa voz merece ficar na ceia o ano inteiro.', 'Até as renas pararam para ouvir, {n}!'],
+    ruins: ['O Papai Noel ouviu… e fingiu que não.', 'Tudo bem, {n}: no Natal tudo se perdoa.', 'Essa foi de amigo secreto: ninguém sabe quem cantou.'] },
+  reveillon: { nome: 'Réveillon', emoji: '🎆', efeito: 'brilho', cores: ['#F2B33D', '#FFFFFF', '#FFD98A', '#8FDCC0'],
+    saudacao: 'Bora cantar até a virada!',
+    boas: ['Começou o ano com o pé direito e a voz afinada!', '{n}, isso foi fogos de artifício!', 'Meta do ano que vem: cantar igual {n}.'],
+    ruins: ['Pula sete ondinhas e tenta de novo, {n}.', 'Ano novo, voz nova. Quem sabe ano que vem.', 'Essa vai para a lista de promessas de Ano-Novo.'] },
+  junina: { nome: 'Festa junina', emoji: '🌽', efeito: 'bandeirinhas', cores: ['#E8574A', '#F2B33D', '#4FBF98', '#FFFFFF'],
+    saudacao: 'Arraiá do Cantoria! Quem canta primeiro?',
+    boas: ['Ô sô, que voz arretada! {n} pode subir no pau de sebo.', 'Essa foi mais quente que quentão!', 'Anarriê! {n} é a estrela do arraiá!'],
+    ruins: ['Tá mais desafinado que sanfona molhada.', 'Olha a chuva! É mentira… mas a afinação também.', '{n}, até a quadrilha errou o passo com essa.'] },
+  aniversario: { nome: 'Aniversário', emoji: '🎂', efeito: 'confete', cores: ['#FF9EC2', '#F2B33D', '#8FDCC0', '#FFFFFF'],
+    saudacao: 'Parabéns! Quem canta primeiro?',
+    boas: ['Isso é que é presente de aniversário!', '{n} mandou tão bem que mereceu o primeiro pedaço do bolo.', 'Parabéns pra você, nessa voz tão querida!'],
+    ruins: ['O aniversariante perdoa, hoje é dia de festa!', 'Foi de coração, e é isso que conta. Ou não.', 'Ainda bem que tem bolo para compensar.'] },
+};
+function temaDaData(d = new Date()) { // automático: Natal até 26/12, Réveillon até 6/1, junina em junho e julho
+  const m = d.getMonth() + 1, dia = d.getDate();
+  if (m === 12 && dia <= 26) return 'natal';
+  if ((m === 12 && dia >= 27) || (m === 1 && dia <= 6)) return 'reveillon';
+  if (m === 6 || m === 7) return 'junina';
+  return '';
+}
+console.assert(temaDaData(new Date(2026, 11, 16)) === 'natal' && temaDaData(new Date(2026, 11, 31)) === 'reveillon' && temaDaData(new Date(2027, 0, 7)) === '' && temaDaData(new Date(2027, 5, 20)) === 'junina', 'temaDaData');
+const temaAtual = () => { const t = ler('tema', 'auto'); return t === 'auto' ? temaDaData() : TEMAS[t] ? t : ''; };
+function aplicarTema() {
+  const t = temaAtual(), T = TEMAS[t], nome = ler('aniversariante', '');
+  document.body.dataset.tema = t;
+  $('#temaBtn').textContent = `${T ? T.emoji : '🎤'} Tema: ${T ? T.nome + (t === 'aniversario' && nome ? ` de ${nome}` : '') : 'nenhum'}${ler('tema', 'auto') === 'auto' ? ' (automático)' : ''}`;
+  $('#bandeirinhas').hidden = T?.efeito !== 'bandeirinhas';
+  renderFila(); efeitos.ligar();
+}
+function saudacaoTema() {
+  const T = TEMAS[temaAtual()], nome = ler('aniversariante', '');
+  if (!T) return 'Ninguém na fila ainda. Escolha uma música ou deixe o app sortear.';
+  return temaAtual() === 'aniversario' && nome ? `Parabéns, ${nome}! Quem canta primeiro?` : T.saudacao;
+}
+function piadaDoTema(nota, n) { // metade das vezes, a piada vem do tema
+  const T = TEMAS[temaAtual()]; if (!T || nota == null || Math.random() < .5) return null;
+  const l = nota >= 75 ? T.boas : nota < 50 ? T.ruins : null; if (!l) return null;
+  return l[Math.floor(Math.random() * l.length)].replaceAll('{n}', n);
+}
+$('#temaBtn').onclick = () => folha('Tema da festa', [
+  { rotulo: `📅 Automático pela data (hoje: ${TEMAS[temaDaData()]?.nome || 'nenhum'})`, icone: 'note', fn: () => { gravar('tema', 'auto'); aplicarTema(); } },
+  ...Object.entries(TEMAS).map(([k, T]) => ({ rotulo: `${T.emoji} ${T.nome}`, icone: 'note', fn: () => {
+    if (k === 'aniversario') { const n = prompt('Quem está fazendo aniversário?', ler('aniversariante', '')); if (n === null) return; gravar('aniversariante', n.trim().slice(0, 30)); }
+    gravar('tema', k); aplicarTema(); } })),
+  { rotulo: '🎤 Sem tema', icone: 'close', fn: () => { gravar('tema', 'nenhum'); aplicarTema(); } },
+]);
+// efeitos num canvas só: neve, brilho e confete caindo na tela inicial, e fogos quando a nota é boa
+const efeitos = (() => {
+  const cv = $('#efeito'), ctx = cv.getContext('2d'), calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  let gotas = [], fogos = [], rodando = false;
+  const tam = () => { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); };
+  addEventListener('resize', tam); tam();
+  const T = () => TEMAS[temaAtual()];
+  const nova = (topo) => { const t = T(), tipo = t?.efeito;
+    return { x: Math.random() * innerWidth, y: topo ? -10 : Math.random() * innerHeight, r: tipo === 'neve' ? 1.5 + Math.random() * 2.5 : 2 + Math.random() * 3,
+      vy: tipo === 'brilho' ? -(.2 + Math.random() * .5) : .4 + Math.random() * .9, vx: (Math.random() - .5) * .4, giro: Math.random() * 6,
+      cor: t.cores[Math.floor(Math.random() * t.cores.length)], fase: Math.random() * 6 }; };
+  function quadro() {
+    const t = T(), ver = $('#palco').hidden || fogos.length; // durante a música, nada roda (o microfone precisa do processador)
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    if (!t || !ver || calmo.matches || document.hidden) { rodando = fogos.length > 0 && !calmo.matches; if (!rodando) return; }
+    if (t && ['neve', 'brilho', 'confete'].includes(t.efeito) && $('#palco').hidden) {
+      while (gotas.length < (t.efeito === 'confete' ? 40 : 60)) gotas.push(nova(false));
+      gotas.forEach((g, i) => {
+        g.y += g.vy; g.x += g.vx + Math.sin((g.fase += .02)) * .3; g.giro += .05;
+        if (g.y > innerHeight + 10 || g.y < -20) gotas[i] = Object.assign(nova(true), t.efeito === 'brilho' ? { y: innerHeight + 5 } : {});
+        ctx.globalAlpha = t.efeito === 'brilho' ? .4 + .4 * Math.sin(g.fase * 3) : .75; ctx.fillStyle = g.cor;
+        if (t.efeito === 'confete') { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.giro); ctx.fillRect(-g.r, -g.r / 2, g.r * 2, g.r); ctx.restore(); }
+        else { ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, 7); ctx.fill(); }
+      });
+    }
+    fogos = fogos.filter(f => (f.vida -= 1) > 0);
+    fogos.forEach(f => { f.x += f.vx; f.y += f.vy; f.vy += .04; ctx.globalAlpha = Math.min(1, f.vida / 40); ctx.fillStyle = f.cor; ctx.beginPath(); ctx.arc(f.x, f.y, 2.4, 0, 7); ctx.fill(); });
+    if (!fogos.length) cv.classList.remove('em-cima');
+    ctx.globalAlpha = 1; requestAnimationFrame(quadro);
+  }
+  return {
+    limparFogos() { fogos = []; cv.classList.remove('em-cima'); },
+    ligar() { gotas = []; if (!rodando) { rodando = true; requestAnimationFrame(quadro); } },
+    festejar() { // estouros por cima da tela da nota
+      if (calmo.matches) return; const cores = T()?.cores || ['#F2B33D', '#FF7A5C', '#8FDCC0', '#F6EFE3'];
+      cv.classList.add('em-cima');
+      for (let k = 0; k < 5; k++) setTimeout(() => { const cx = innerWidth * (.15 + Math.random() * .7), cy = innerHeight * (.15 + Math.random() * .35);
+        for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2, v = 1.5 + Math.random() * 2.5;
+          fogos.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 70 + Math.random() * 30, cor: cores[i % cores.length] }); } }, k * 380);
+      this.ligar();
+    },
+  };
+})();
+document.addEventListener('visibilitychange', () => document.hidden || efeitos.ligar());
 function piada(faixas, valor, trocas) { // sorteia uma frase da faixa, sem repetir a última
   const lista = faixas.findLast(([min]) => valor >= min)[1];
   const opcoes = lista.length > 1 ? lista.filter(f => f !== ultimaPiada) : lista;
@@ -1985,7 +2101,9 @@ function terminar() {
   if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
   const dica = nota == null || nota >= 75 ? '' : presenca < 50 ? '\nDica: cante mais alto.' : afinacao < 50 ? '\nDica: afine mais a voz.' : '\nDica: solte mais a voz.';
   $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}${dica}`;
-  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.dupla ? quem(item) : item.cantor || 'você' });
+  const nomeNota = item.dupla ? quem(item) : item.cantor || 'você';
+  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piadaDoTema(nota, nomeNota) || piada(PIADAS, nota, { n: nomeNota });
+  if (nota >= 75) efeitos.festejar();
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   const entrada = historico[0], podeBonus = !!(item.desafio && item.cantor && nota != null);
@@ -2024,6 +2142,7 @@ function fimBatalha(item, tocador, placar, dono) {
     `Afinação ${a.afinacao ?? '–'} × ${b.afinacao ?? '–'}${tocador.melodia ? '' : ' (geral)'}, presença ${a.presenca ?? '–'} × ${b.presenca ?? '–'}`;
   const [v, p] = na >= nb ? [item.cantor, item.cantor2] : [item.cantor2, item.cantor];
   $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' : piada(PIADAS_BATALHA, Math.abs(na - nb), { v, p });
+  if (!semNota) efeitos.festejar();
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   contagemNota(abrirVotacao(item, [historico[1], historico[0]]) ? 30000 : 20000);
@@ -2079,7 +2198,7 @@ function fecharPalco() {
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
   $('#palco').hidden = true;
-  enviarEstado();
+  enviarEstado(); efeitos.limparFogos(); efeitos.ligar(); // os efeitos do tema param durante a música e voltam aqui
 }
 $('#tomMenos').onclick = () => aplicarTom(tomAtual() - 1);
 $('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
@@ -2393,7 +2512,7 @@ $('#entrarBtn').onclick = () => entrarControle($('#entrarCodigo').value);
 const codigoUrl = new URLSearchParams(location.search).get('controle');
 if (codigoUrl) entrarControle(codigoUrl);
 
-carregar(); renderFila(); renderPedidos();
+carregar(); renderFila(); renderPedidos(); aplicarTema();
 setTimeout(backupAutomatico, 1500); // depois de o app abrir, para não atrasar a primeira tela
 setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // QR fixo: a TV já fica esperando os celulares
 </script>
