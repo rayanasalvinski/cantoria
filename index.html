@@ -141,6 +141,18 @@
   dialog .chip { border-color:rgba(246,239,227,.2); }
   dialog ul { padding-left:20px; } dialog li { margin-bottom:10px; }
   .recentes { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
+  #ctlCodigo { margin:6px 0; font-weight:800; font-size:clamp(3.4rem,14vw,5rem); letter-spacing:.12em; color:var(--mostarda); text-align:center; }
+  #ctlQR { width:200px; margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
+  #ctlQR svg { display:block; width:100%; height:auto; }
+  #ctlUrl { text-align:center; word-break:break-all; }
+  #entrarCodigo { text-transform:uppercase; letter-spacing:.3em; text-align:center; font-size:1.6rem; font-weight:800; }
+  #controle { position:fixed; inset:0; z-index:20; overflow-y:auto; padding:0 20px calc(30px + env(safe-area-inset-bottom)); background:var(--fundo); }
+  #controle .topo { margin:0 -20px; }
+  #ctlStatus { margin:10px 0 0; }
+  #ctlAgora { margin:14px 0; padding:14px 16px; border-radius:18px; background:var(--sup); }
+  #ctlAgora b { display:block; font-size:1.25rem; }
+  .ctl-botoes { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:0 0 6px; }
+  .ctl-botoes .botao { padding:0 6px; }
   .botoes { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
   .botoes .botao:not(.forte) { background:var(--fundo); }
   .acao { display:flex; align-items:center; gap:14px; width:100%; min-height:56px; padding:0 14px; border:0; border-radius:16px; background:none; font-weight:700; text-align:left; }
@@ -434,6 +446,41 @@
   </div>
 </div></dialog>
 
+<dialog id="dlgControle" aria-labelledby="ctlTitulo"><div class="dentro">
+  <h3 id="ctlTitulo">Controlar pelo celular</h3>
+  <p class="dica">No celular, leia o QR code ou abra o Cantoria, toque em Usar como controle e digite o código:</p>
+  <p id="ctlCodigo"></p>
+  <div id="ctlQR"></div>
+  <p class="dica" id="ctlUrl"></p>
+  <p class="dica" id="ctlConectados">Esperando um celular…</p>
+  <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
+</div></dialog>
+<dialog id="dlgEntrar" aria-labelledby="entrarTitulo"><div class="dentro">
+  <h3 id="entrarTitulo">Usar como controle</h3>
+  <p class="dica">Na TV, toque no botão de TV e depois em Controlar pelo celular. Digite aqui o código que aparecer.</p>
+  <form id="formEntrar"><input id="entrarCodigo" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KBTM" aria-label="Código da TV"></form>
+  <div class="botoes"><button class="botao" data-fechar>Cancelar</button><button class="botao forte" id="entrarBtn">Entrar</button></div>
+</div></dialog>
+<div id="controle" hidden>
+  <header class="topo"><p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Controle <span id="ctlCod"></span></p>
+    <button class="botao" id="ctlSair">Sair</button></header>
+  <p class="dica" id="ctlStatus" aria-live="polite">Conectando…</p>
+  <div id="ctlAgora"></div>
+  <div class="ctl-botoes">
+    <button class="botao forte" id="ctlPausa" aria-label="Pausar"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
+    <button class="botao" id="ctlProxima" aria-label="Próxima"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <button class="botao" id="ctlTomMenos" aria-label="Baixar o tom"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <button class="botao" id="ctlTomMais" aria-label="Subir o tom"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+  <p class="dica" id="ctlTomVal"></p>
+  <p><button class="botao" id="ctlComecar" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button></p>
+  <label>Quem vai cantar <input id="ctlNome" autocomplete="off" placeholder="Seu nome"></label>
+  <h2>Fila</h2>
+  <ol class="lista" id="ctlFila"></ol>
+  <h2>Músicas da TV</h2>
+  <input id="ctlBusca" type="search" placeholder="Buscar música ou artista" aria-label="Buscar música ou artista">
+  <ul class="lista" id="ctlLista"></ul>
+</div>
 <dialog id="dlgTv"aria-labelledby="tvTitulo"><div class="dentro">
   <h3 id="tvTitulo">Cantar na TV</h3>
   <p class="dica">Não encontrei a TV como segunda tela deste computador. Ligue a TV de um dos jeitos abaixo; assim vão juntos o vídeo, a letra, o tom e a nota.</p>
@@ -943,7 +990,7 @@ function renderFila() {
       <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
     : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
   $('#comecar').hidden = $('#salvarPlaylist').hidden = !fila.length;
-  renderFesta();
+  renderFesta(); enviarEstado();
 }
 $('#listaFila').onclick = e => { const i = e.target.closest('[data-tirar]')?.dataset.tirar; if (i != null) { fila.splice(+i, 1); renderFila(); } };
 $('#comecar').onclick = $('#comecarFaixa').onclick = () => fila.length && tocarFila();
@@ -1131,6 +1178,7 @@ function aplicarTom(n) {
   tons[atual.item.m.codigo] = n; gravar('tons', tons);
   tomNode?.parameters.get('semitons').setValueAtTime(n, ctx.currentTime);
   $('#tomVal').textContent = n > 0 ? '+' + n : n;
+  enviarEstado();
 }
 const tomAtual = () => (atual && tons[atual.item.m.codigo]) || 0;
 const freq = n => { const [, l, o] = n.match(/([A-G]#?)(\d)/); return 440 * 2 ** (('C C#D D#E F F#G G#A A#B '.indexOf(l.padEnd(2)) / 2 - 9) / 12 + (o - 4)); };
@@ -1250,6 +1298,7 @@ $('#mic').onclick = async () => {
 let atual = null, loop = 0, pausado = false, timerNota;
 function botaoPausa() {
   const rotulo = pausado ? 'Continuar' : 'Pausar';
+  enviarEstado();
   $('#pausa').innerHTML = ic(pausado ? 'play' : 'pause'); $('#pausa').setAttribute('aria-label', rotulo); $('#pausa').title = rotulo;
 }
 let tamLetra = ler('tamLetra', 0), contraste = ler('contraste', false);
@@ -1292,7 +1341,7 @@ async function tocarFila() {
   const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
-  atual = { item, tocador, placar, amostras, dono };
+  atual = { item, tocador, placar, amostras, dono }; enviarEstado();
   aplicarTom(tomAtual());
   cancelAnimationFrame(loop);
   let luz = 0.15, n = 0;
@@ -1394,7 +1443,7 @@ function terminar() {
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 6000);
-  atual = null;
+  atual = null; enviarEstado();
 }
 // nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
 function calcNota(placar) {
@@ -1424,7 +1473,7 @@ function fimBatalha(item, tocador, placar, dono) {
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 8000);
-  atual = null;
+  atual = null; enviarEstado();
 }
 // ---------- Gravar a apresentação (música, já no tom escolhido, + voz, num arquivo de áudio) ----------
 let gravador = null, ultimaGravacao = null, ouvinte = null;
@@ -1475,6 +1524,7 @@ function fecharPalco() {
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
   $('#palco').hidden = true;
+  enviarEstado();
 }
 $('#tomMenos').onclick = () => aplicarTom(tomAtual() - 1);
 $('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
@@ -1513,7 +1563,11 @@ async function enviarTv() {
   }
   $('#dlgTv').showModal(); // sem segunda tela: mostra como espelhar/transmitir
 }
-$('#tvTopo').onclick = enviarTv;
+$('#tvTopo').onclick = () => folha('TV e controle', [
+  { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
+  { rotulo: 'Controlar pelo celular', icone: 'queue', fn: abrirControleTV },
+  { rotulo: 'Usar este aparelho como controle', icone: 'play', fn: () => { $('#entrarCodigo').value = ''; $('#dlgEntrar').showModal(); } },
+]);
 $('#tvCheia').onclick = () => { $('#dlgTv').close(); telaCheia(); };
 
 // ---------- App instalável e sem internet (só funciona quando o app vem de um endereço http/https) ----------
@@ -1529,6 +1583,133 @@ $('#instalar').onclick = async () => {
   pedidoInstalar = null;
 };
 addEventListener('appinstalled', () => $('#instalar').hidden = true);
+
+// ---------- Controle remoto pelo celular (Supabase Realtime Broadcast: só mensagens, sem tabelas) ----------
+const SUPA_URL = 'https://huehzdhddsmblwumezpj.supabase.co', SUPA_CHAVE = 'sb_publishable_tLpKYLLZ7tkwPNF7okgT1Q_zs7Fnz12'; // chave pública (publishable): feita para ficar no navegador, não é segredo
+const LETRAS = 'BCDFGHJKLMNPQRSTVWXZ'; // sem vogais (não forma palavras) e sem letras parecidas
+let supa = null;
+async function supabaseCliente() { // só baixa a biblioteca quando alguém usa o controle
+  if (!supa) { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); supa = createClient(SUPA_URL, SUPA_CHAVE); }
+  return supa;
+}
+function assinar(canal) {
+  return new Promise((ok, erro) => {
+    const t = setTimeout(() => erro(new Error('tempo esgotado')), 12000);
+    canal.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); ok(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); erro(new Error(st)); } });
+  });
+}
+const enviar = (canal, event, payload) => canal?.send({ type: 'broadcast', event, payload });
+const plural = n => `${n} celular${n > 1 ? 'es' : ''} já ${n > 1 ? 'entraram' : 'entrou'}.`;
+
+// lado da TV
+let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
+async function abrirControleTV() {
+  if (!canalTV) {
+    codigoTV = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => LETRAS[b % LETRAS.length]).join('');
+    try {
+      const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
+      c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
+      await assinar(c); canalTV = c; celulares = 0;
+    } catch (e) { console.warn(e); codigoTV = ''; return avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true); }
+  }
+  const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
+  $('#ctlCodigo').textContent = codigoTV; $('#ctlUrl').textContent = url;
+  $('#ctlConectados').textContent = celulares ? plural(celulares) : 'Esperando um celular…';
+  $('#dlgControle').showModal();
+  try {
+    const { default: qrcode } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm');
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    $('#ctlQR').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('#ctlQR').hidden = false;
+  } catch (e) { console.warn(e); $('#ctlQR').hidden = true; } // sem QR, o código e o endereço continuam valendo
+}
+$('#ctlDesligar').onclick = async () => {
+  enviar(canalTV, 'fim', {}); const c = canalTV; canalTV = null; codigoTV = '';
+  $('#dlgControle').close(); if (c) await supa.removeChannel(c); avisar('Controle desligado');
+};
+const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor: quem(atual.item) } : null,
+  fila: fila.map(f => ({ titulo: f.m.titulo, cantor: quem(f) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
+function enviarEstado() { if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
+function comandoRemoto(p) { // tudo que chega do celular é conferido antes de mexer em algo
+  const agora = Date.now(); comandos = comandos.filter(t => agora - t < 1000);
+  if (comandos.length >= 10 || !p || typeof p !== 'object') return; comandos.push(agora);
+  if (p.tipo === 'pedirEstado') {
+    celulares++; $('#ctlConectados').textContent = plural(celulares);
+    avisar('Um celular entrou como controle');
+    enviar(canalTV, 'catalogo', { musicas: catalogo.map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista })) });
+  } else if (p.tipo === 'fila') {
+    const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return;
+    const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
+    if (p.agora) { fila.unshift(item); tocarFila(); } else { fila.push(item); renderFila(); }
+    avisar(`${cantor || 'Alguém'} ${p.agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
+  } else if (p.tipo === 'pausa') $('#pausa').onclick();
+  else if (p.tipo === 'proxima') $('#proxima').onclick();
+  else if (p.tipo === 'tom') aplicarTom(tomAtual() + Math.sign(+p.delta || 0));
+  else if (p.tipo === 'comecar') { if (!atual && fila.length) tocarFila(); }
+  else return;
+  enviarEstado();
+}
+
+// lado do celular
+let canalCel = null, estadoCel = null, catalogoCel = [], timerTV;
+const cmd = p => enviar(canalCel, 'cmd', p);
+async function entrarControle(codigo) {
+  codigo = String(codigo).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (codigo.length !== 4) return avisar('O código tem 4 letras.', true);
+  if ($('#dlgEntrar').open) $('#dlgEntrar').close();
+  $('#controle').hidden = false; document.body.style.overflow = 'hidden';
+  $('#ctlCod').textContent = codigo; $('#ctlNome').value = ultimoCantor; estadoCel = null; catalogoCel = []; renderControle('Conectando…');
+  try {
+    const c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
+    c.on('broadcast', { event: 'estado' }, ({ payload }) => { estadoCel = payload; clearTimeout(timerTV); renderControle(''); })
+     .on('broadcast', { event: 'catalogo' }, ({ payload }) => { catalogoCel = Array.isArray(payload?.musicas) ? payload.musicas : []; clearTimeout(timerTV); renderControle(''); })
+     .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); });
+    await assinar(c); canalCel = c;
+    cmd({ tipo: 'pedirEstado' });
+    timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira o código na tela da TV.`), 6000);
+  } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); }
+}
+async function sairControle() {
+  clearTimeout(timerTV); const c = canalCel; canalCel = null;
+  $('#controle').hidden = true; document.body.style.overflow = '';
+  history.replaceState(null, '', location.pathname);
+  if (c) await supa.removeChannel(c);
+}
+function renderControle(status) {
+  if (status != null) $('#ctlStatus').textContent = status;
+  const e = estadoCel;
+  $('#ctlAgora').innerHTML = e?.tocando ? `<small class="dica">Tocando agora</small><b>${esc(String(e.tocando.titulo))}</b><span class="dica">com ${esc(String(e.tocando.cantor))}</span>`
+    : '<small class="dica">Nada tocando agora.</small>';
+  $('#ctlPausa').innerHTML = ic(e?.pausado ? 'play' : 'pause'); $('#ctlPausa').setAttribute('aria-label', e?.pausado ? 'Continuar' : 'Pausar');
+  $('#ctlTomVal').textContent = e?.tocando ? `Tom ${e.tom > 0 ? '+' : ''}${+e.tom || 0}` : '';
+  const filaCel = Array.isArray(e?.fila) ? e.fila : [];
+  $('#ctlComecar').hidden = !!e?.tocando || !filaCel.length;
+  $('#ctlFila').innerHTML = filaCel.length ? filaCel.map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(String(f.cantor))}</b><small>${esc(String(f.titulo))}</small></span></li>`).join('')
+    : '<li class="vazio">A fila está vazia. Escolha uma música abaixo.</li>';
+  const q = semAcento($('#ctlBusca').value);
+  const lista = catalogoCel.filter(m => !q || combina(semAcento(`${m.codigo} ${m.titulo} ${m.artista}`), q)).slice(0, 200);
+  $('#ctlLista').innerHTML = lista.length ? lista.map(m => `<li class="item">
+      <button class="mini" data-ctl-agora="${esc(String(m.codigo))}" title="Cantar agora" aria-label="Cantar ${esc(String(m.titulo))} agora">${ic('play')}</button>
+      <span class="textos"><b>${esc(String(m.titulo))}</b><small>${esc(String(m.artista))}</small></span>
+      <button class="mini" data-ctl-fila="${esc(String(m.codigo))}" title="Pôr na fila" aria-label="Pôr ${esc(String(m.titulo))} na fila">${ic('plus')}</button></li>`).join('')
+    : `<li class="vazio">${catalogoCel.length ? 'Nenhuma música encontrada.' : 'As músicas aparecem quando a TV responder.'}</li>`;
+}
+$('#ctlLista').onclick = e => {
+  const b = e.target.closest('[data-ctl-agora],[data-ctl-fila]'); if (!b) return;
+  const cantor = $('#ctlNome').value.trim().slice(0, 30); ultimoCantor = cantor; gravar('ultimoCantor', cantor);
+  const agora = 'ctlAgora' in b.dataset, codigo = agora ? b.dataset.ctlAgora : b.dataset.ctlFila;
+  cmd({ tipo: 'fila', codigo, cantor, agora }); avisar(agora ? 'Pedido enviado para a TV' : 'Música enviada para a fila');
+};
+$('#ctlBusca').oninput = () => renderControle();
+$('#ctlPausa').onclick = () => cmd({ tipo: 'pausa' });
+$('#ctlProxima').onclick = () => cmd({ tipo: 'proxima' });
+$('#ctlTomMenos').onclick = () => cmd({ tipo: 'tom', delta: -1 });
+$('#ctlTomMais').onclick = () => cmd({ tipo: 'tom', delta: 1 });
+$('#ctlComecar').onclick = () => cmd({ tipo: 'comecar' });
+$('#ctlSair').onclick = sairControle;
+$('#formEntrar').onsubmit = e => { e.preventDefault(); entrarControle($('#entrarCodigo').value); };
+$('#entrarBtn').onclick = () => entrarControle($('#entrarCodigo').value);
+const codigoUrl = new URLSearchParams(location.search).get('controle');
+if (codigoUrl) entrarControle(codigoUrl);
 
 carregar(); renderFila(); renderPedidos();
 </script>
