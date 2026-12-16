@@ -156,6 +156,8 @@
   .palco-centro { position:relative; z-index:1; } /* a letra fica na frente das reações */
   .reacao { position:absolute; bottom:120px; z-index:0; opacity:.85; font-size:3.2rem; pointer-events:none; animation:flutua 2.6s ease-out forwards; }
   @keyframes flutua { 0% { transform:translateY(0) scale(.6); opacity:0; } 12% { transform:translateY(-30px) scale(1.15); opacity:1; } 100% { transform:translateY(-62vh) scale(1); opacity:0; } }
+  #desafioPalco { margin:8px 0 0; padding:6px 12px; border-radius:12px; background:var(--coral); color:var(--escuro); font-weight:800; display:inline-block; }
+  #cumpriu { margin-top:12px; }
   #notaPublico { margin:8px 0 0; font-weight:700; color:var(--mostarda); }
   .ctl-reacoes { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:4px 0 14px; }
   .ctl-reacoes button { min-height:54px; border:0; border-radius:16px; background:var(--sup); font-size:1.7rem; }
@@ -376,6 +378,7 @@
     <div>
       <p id="pTitulo"></p>
       <p id="pQuem"></p>
+      <p id="desafioPalco" hidden></p>
       <div id="duelo" hidden><span id="ladoA"></span><span id="ladoB"></span></div>
       <span id="proxInfo"></span>
       <span id="gravando" hidden>● Gravando</span>
@@ -408,6 +411,7 @@
     <div id="notaNum"></div>
     <p id="notaDetalhe"></p>
     <p id="notaPublico" hidden></p>
+    <button class="botao forte" id="cumpriu" hidden></button>
     <p id="notaMsg"></p>
     <p id="notaProx"></p>
     <div class="linha-botoes" id="notaGravacao" hidden>
@@ -711,7 +715,7 @@ function salvarHist() { gravar('historico', historico); renderHist(); renderFest
 let festa = ler('festa', null); // { inicio, pessoas: [] } enquanto há uma festa
 const salvarFesta = () => { gravar('festa', festa); renderFesta(); };
 const daNoite = () => festa ? historico.filter(h => h.quando >= festa.inicio) : [];
-const placarNoite = () => ranking(daNoite()).sort((a, b) => b.soma - a.soma || b.melhor - a.melhor); // vence quem soma mais pontos
+const placarNoite = () => ranking(daNoite()).map(r => ({ ...r, soma: r.soma + r.bonus })).sort((a, b) => b.soma - a.soma || b.melhor - a.melhor); // vence quem soma mais pontos
 function renderFesta() {
   if (!$('#festaAtiva')) return;
   $('#festaInicio').hidden = !!festa; $('#festaAtiva').hidden = !festa;
@@ -726,6 +730,10 @@ function renderFesta() {
       <span class="placar" title="Pontos da noite">${r.soma}</span></li>`).join('')
     : '<li class="vazio">Os pontos aparecem quando alguém terminar uma música com o microfone ligado.</li>';
 }
+const DESAFIOS = ['cante de olhos fechados', 'cante dançando', 'cante com a mão no coração', 'cante olhando para a vó',
+  'cante como se fosse ópera', 'cante sussurrando o refrão', 'faça uma coreografia no refrão', 'cante com sotaque de outro estado',
+  'chame alguém para fazer o coro', 'cante sem olhar a letra no refrão'];
+const BONUS_DESAFIO = 15;
 // sorteio justo: quem cantou menos na noite vai primeiro; a música é uma que ainda não tocou na festa
 function sortearVez(pessoas, cantadas, catalogo, ultimo) {
   const conta = n => cantadas.filter(c => c.toLowerCase() === n.toLowerCase()).length;
@@ -752,8 +760,9 @@ $('#sortear').onclick = () => {
   const cantadas = [...noite.map(h => h.cantor), ...fila.flatMap(f => [f.cantor, f.cantor2])].filter(Boolean);
   const novas = catalogo.filter(m => !tocadas.has(m.codigo));
   const { cantor, m } = sortearVez(festa.pessoas, cantadas, novas.length ? novas : catalogo, noite[0]?.cantor);
-  fila.unshift({ m, cantor }); tocarFila();
-  avisar(`Sorteio: ${cantor} canta ${m.titulo}`);
+  const desafio = Math.random() < 0.4 ? DESAFIOS[Math.floor(Math.random() * DESAFIOS.length)] : null; // nem toda vez, para continuar surpresa
+  fila.unshift({ m, cantor, desafio }); tocarFila();
+  avisar(desafio ? `Sorteio: ${cantor} canta ${m.titulo}. Com desafio!` : `Sorteio: ${cantor} canta ${m.titulo}`);
 };
 $('#encerrarFesta').onclick = () => {
   const pl = placarNoite();
@@ -771,7 +780,7 @@ function ranking(lista = historico) {
     if (!nome || h.nota == null) continue; // sem nome ou sem microfone não entra
     const r = por[nome.toLowerCase()] ??= { nome, melhor: -1, musica: '', soma: 0, n: 0 };
     if (h.nota > r.melhor) { r.melhor = h.nota; r.musica = h.titulo; }
-    r.soma += h.nota; r.n++;
+    r.soma += h.nota; r.n++; r.bonus = (r.bonus || 0) + (h.extra || 0);
   }
   return Object.values(por).map(r => ({ ...r, media: Math.round(r.soma / r.n) }))
     .sort((a, b) => b.melhor - a.melhor || b.media - a.media || b.n - a.n);
@@ -1330,7 +1339,7 @@ async function contagem(sessao) {
   return sessao === sessaoPalco;
 }
 async function tocarFila() {
-  fecharVotacao();
+  fecharVotacao(); $('#cumpriu').hidden = true;
   clearTimeout(timerNota);
   const sessao = ++sessaoPalco;
   const saida = await cadeia();
@@ -1357,6 +1366,7 @@ async function tocarFila() {
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
   atual = { item, tocador, placar, amostras, dono }; enviarEstado();
+  $('#desafioPalco').hidden = !item.desafio; $('#desafioPalco').textContent = item.desafio ? `Desafio: ${item.desafio}` : '';
   aplicarTom(tomAtual());
   cancelAnimationFrame(loop);
   let luz = 0.15, n = 0;
@@ -1457,7 +1467,13 @@ function terminar() {
   $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.cantor || 'você' });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[0]]) ? 15000 : 6000);
+  const entrada = historico[0], podeBonus = !!(item.desafio && item.cantor && nota != null);
+  $('#cumpriu').hidden = !podeBonus;
+  if (podeBonus) {
+    $('#cumpriu').textContent = `${item.cantor} cumpriu o desafio: +${BONUS_DESAFIO} pontos`;
+    $('#cumpriu').onclick = () => { entrada.extra = BONUS_DESAFIO; salvarHist(); renderFesta(); $('#cumpriu').hidden = true; avisar(`+${BONUS_DESAFIO} pontos para ${item.cantor}!`); };
+  }
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[0]]) || podeBonus ? 15000 : 6000);
   atual = null; enviarEstado();
 }
 // nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
@@ -1534,7 +1550,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 ] : [];
 
 function fecharPalco() {
-  fecharVotacao();
+  fecharVotacao(); $('#cumpriu').hidden = true;
   sessaoPalco++; clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
