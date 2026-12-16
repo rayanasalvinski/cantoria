@@ -88,6 +88,7 @@
   .textos small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--apagado); font-size:.9rem; }
   .cod { margin-left:6px; opacity:.75; }
   .etiqueta { margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; vertical-align:2px; }
+  #listaEspaco .pos { width:auto; min-width:84px; font-size:1rem; }
   .pos { flex:none; width:44px; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; color:var(--apagado); font-variant-numeric:tabular-nums; }
   .pos.podio { color:var(--mostarda); }
   .placar { flex:none; margin-left:8px; font-weight:800; font-size:2rem; letter-spacing:-.04em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
@@ -389,6 +390,9 @@
       <button class="botao" id="restaurarBtn">Restaurar backup</button>
     </div>
     <p class="dica" id="backupAuto"></p>
+    <h2>Espaço no aparelho</h2>
+    <p class="dica" id="espacoResumo"></p>
+    <ul class="lista" id="listaEspaco"></ul>
     <input type="file" id="arquivoBackup" hidden>
   </section>
 </main>
@@ -538,7 +542,7 @@
   <details><summary>Ranking, medalhas e retrospectiva</summary>
     <p>Na aba <b>Ranking</b> ficam as maiores notas, as medalhas de cada pessoa (toque nelas para ver os nomes), o histórico e a <b>retrospectiva</b> do mês ou do ano para mandar no grupo.</p></details>
   <details><summary>Backup e instalar o app</summary>
-    <p>As músicas ficam só neste aparelho. Em <b>+ Música → Backup</b> você salva tudo num arquivo ou liga o backup automático numa pasta. Para ter o ícone na tela, use <b>Instalar app</b> (ou, no iPhone, Compartilhar → Adicionar à Tela de Início).</p></details>
+    <p>As músicas ficam só neste aparelho. Em <b>+ Música → Backup</b> você salva tudo num arquivo ou liga o backup automático numa pasta. Em <b>Espaço no aparelho</b> você vê quanto cada música ocupa e apaga as que ninguém canta. Para ter o ícone na tela, use <b>Instalar app</b> (ou, no iPhone, Compartilhar → Adicionar à Tela de Início).</p></details>
   <div class="botoes"><button class="botao forte" data-fechar>Entendi</button></div>
 </div></dialog>
 <dialog id="dlgRetro" aria-labelledby="retroTitulo"><div class="dentro">
@@ -1042,8 +1046,32 @@ async function carregar() {
   render(); // mostra as demos já, mesmo se o banco local falhar
   try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll())]; render(); }
   catch (e) { console.warn('Banco local indisponível; só as demos aparecem.', e); }
-  renderPlaylists();
+  renderPlaylists(); renderEspaco();
 }
+// ---------- Espaço: suas músicas da maior para a menor, com o uso de cada uma, para apagar o que ninguém canta ----------
+const tamanho = b => b >= 1e9 ? `${(b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB` : `${Math.max(0.1, b / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+async function renderEspaco() {
+  const minhas = catalogo.filter(m => m.audio).sort((a, b) => b.audio.size - a.audio.size);
+  const total = minhas.reduce((t, m) => t + m.audio.size, 0);
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  $('#espacoResumo').textContent = !minhas.length ? 'Você ainda não adicionou músicas. As de demonstração não ocupam espaço.'
+    : `Suas ${minhas.length} música${minhas.length > 1 ? 's' : ''} ocupa${minhas.length > 1 ? 'm' : ''} ${tamanho(total)}.`
+      + (est?.quota ? ` O navegador ainda deixa usar cerca de ${tamanho(Math.max(0, est.quota - est.usage))}.` : '')
+      + ' As que ninguém canta aparecem com "nunca cantada".';
+  const ultima = c => historico.find(h => h.codigo === c)?.quando; // o histórico vem da mais nova para a mais antiga
+  $('#listaEspaco').innerHTML = minhas.map(m => {
+    const n = vezes[m.codigo] || 0, u = ultima(m.codigo);
+    return `<li class="item"><span class="pos" title="Tamanho">${esc(tamanho(m.audio.size))}</span>
+      <span class="textos"><b>${esc(m.titulo)}</b><small>${n ? `cantada ${n} ${n > 1 ? 'vezes' : 'vez'}${u ? `, a última em ${new Date(u).toLocaleDateString('pt-BR')}` : ''}` : 'nunca cantada'}</small></span>
+      <button class="mini" data-apagar-musica="${esc(m.codigo)}" title="Apagar" aria-label="Apagar ${esc(m.titulo)}">${ic('trash')}</button></li>`;
+  }).join('');
+}
+$('#listaEspaco').onclick = async e => {
+  const b = e.target.closest('[data-apagar-musica]'); if (!b) return;
+  const m = catalogo.find(x => x.codigo === b.dataset.apagarMusica); if (!m) return;
+  if (!confirm(`Apagar "${m.titulo}" deste aparelho? Libera ${tamanho(m.audio.size)}. Isso não dá para desfazer (só restaurando um backup).`)) return;
+  await loja('readwrite', s => s.delete(m.codigo)); await carregar(); avisar(`Música apagada. ${tamanho(m.audio.size)} liberados.`);
+};
 function linhaMusica(m, i) {
   const c = esc(m.codigo), fav = favs.has(m.codigo);
   return `<li class="item">
