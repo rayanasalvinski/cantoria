@@ -156,6 +156,7 @@
   .palco-centro { position:relative; z-index:1; } /* a letra fica na frente das reações */
   .reacao { position:absolute; bottom:120px; z-index:0; opacity:.85; font-size:3.2rem; pointer-events:none; animation:flutua 2.6s ease-out forwards; }
   @keyframes flutua { 0% { transform:translateY(0) scale(.6); opacity:0; } 12% { transform:translateY(-30px) scale(1.15); opacity:1; } 100% { transform:translateY(-62vh) scale(1); opacity:0; } }
+  .medalhas { display:block; margin-top:4px; padding:0; border:0; background:none; font-size:1.05rem; letter-spacing:2px; text-align:left; cursor:pointer; }
   #desafioPalco { margin:8px 0 0; padding:6px 12px; border-radius:12px; background:var(--coral); color:var(--escuro); font-weight:800; display:inline-block; }
   #cumpriu { margin-top:12px; }
   #notaPublico { margin:8px 0 0; font-weight:700; color:var(--mostarda); }
@@ -787,12 +788,41 @@ function ranking(lista = historico) {
 }
 console.assert(ranking([{ cantor: 'Ana', nota: 80, titulo: 'A' }, { cantor: 'ana ', nota: 95, titulo: 'B' }, { cantor: 'Beto', nota: 95, titulo: 'C' }, { cantor: 'Beto', nota: 40 }, { cantor: '', nota: 100 }, { cantor: 'Cris', nota: null }])
   .map(r => `${r.nome}:${r.melhor}:${r.musica}:${r.media}:${r.n}`).join() === 'Ana:95:B:88:2,Beto:95:C:68:2', 'ranking');
+// medalhas: calculadas do histórico na hora, nada novo é guardado
+function medalhas(nome, lista = historico) {
+  const chave = nome.trim().toLowerCase();
+  const minhas = lista.filter(h => (h.cantor || '').trim().toLowerCase() === chave);
+  const notas = minhas.map(h => h.nota).filter(n => n != null).reverse(); // da mais antiga para a mais nova
+  let seguidas = 0, emChamas = false;
+  for (const n of notas) { seguidas = n >= 80 ? seguidas + 1 : 0; if (seguidas >= 3) emChamas = true; }
+  const porCat = {};
+  for (const h of minhas) { const c = catalogo.find(m => m.codigo === h.codigo)?.categoria; if (c) porCat[c] = (porCat[c] || 0) + 1; }
+  return [
+    ['🎤', 'Estreia', 'Cantou a primeira música', minhas.length >= 1],
+    ['🔟', 'Dez músicas', 'Cantou 10 músicas', minhas.length >= 10],
+    ['🌟', 'Cinquenta músicas', 'Cantou 50 músicas', minhas.length >= 50],
+    ['⭐', 'Nota 90', 'Tirou 90 ou mais', notas.some(n => n >= 90)],
+    ['💯', 'Nota 100', 'Tirou a nota máxima', notas.some(n => n >= 100)],
+    ['🔥', 'Em chamas', 'Três notas 80 ou mais seguidas', emChamas],
+    ['🎯', 'Topou o desafio', 'Cumpriu um desafio da festa', minhas.some(h => h.extra)],
+    ['❤️', 'Queridinho do público', 'Ganhou 4,5 estrelas ou mais do público', minhas.some(h => h.publico >= 4.5)],
+    ['⚔️', 'Venceu uma batalha', 'Ganhou uma batalha', minhas.some(h => h.venceu)],
+    ...Object.entries(porCat).filter(([, n]) => n >= 5).map(([c]) => ['🏅', `Fera de ${c}`, `Cantou 5 músicas de ${c}`, true]),
+  ].filter(m => m[3]).map(([e, t, d]) => ({ e, t, d }));
+}
+function avisarMedalhas(nome, antes) { // compara com as medalhas que a pessoa já tinha
+  if (!nome) return;
+  const tinha = new Set(medalhas(nome, antes).map(m => m.t));
+  const novas = medalhas(nome).filter(m => !tinha.has(m.t));
+  if (novas.length) avisar(`${nome} ganhou: ${novas.map(m => `${m.e} ${m.t}`).join(', ')}!`);
+}
 function renderHist() {
   const rk = ranking();
   $('#ranking').innerHTML = rk.length ? rk.map((r, i) => `
     <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span>
       <button class="avatar-btn" data-foto="${esc(r.nome)}" title="Foto de ${esc(r.nome)}" aria-label="Foto de ${esc(r.nome)}">${avatar(r.nome)}</button>
-      <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small></span>
+      <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small>
+        ${(md => md.length ? `<button class="medalhas" data-medalhas="${esc(r.nome)}" aria-label="Ver as ${md.length} medalhas de ${esc(r.nome)}">${md.map(m => m.e).join(' ')}</button>` : '')(medalhas(r.nome))}</span>
       <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
   $('#listaHist').innerHTML = historico.length ? historico.map((h, i) => `
@@ -802,7 +832,11 @@ function renderHist() {
     : '<li class="vazio">Nenhuma música cantada até o fim ainda. Quando uma terminar, ela aparece aqui com a nota.</li>';
   $('#limparHist').hidden = !historico.length;
 }
-$('#ranking').onclick = e => { const b = e.target.closest('[data-foto]'); if (b) escolherFoto(b.dataset.foto); };
+$('#ranking').onclick = e => {
+  const b = e.target.closest('[data-foto]'); if (b) return escolherFoto(b.dataset.foto);
+  const m = e.target.closest('[data-medalhas]'); if (!m) return;
+  folha(`Medalhas de ${m.dataset.medalhas}`, medalhas(m.dataset.medalhas).map(x => ({ rotulo: `${x.e} ${x.t}: ${x.d}`, fn: () => {} })));
+};
 $('#listaHist').onclick = e => {
   const h = historico[e.target.closest('[data-denovo]')?.dataset.denovo]; if (!h) return;
   fila.unshift({ m: catalogo.find(m => m.codigo === h.codigo), cantor: h.cantor }); tocarFila();
@@ -875,6 +909,8 @@ async function loja(modo, fn) {
 
 // ---------- Catálogo ----------
 let catalogo = [...DEMOS];
+console.assert(medalhas('ana', [{ cantor: 'Ana', nota: 85 }, { cantor: 'Ana', nota: 100 }, { cantor: 'Ana', nota: 90, extra: 15 }, { cantor: 'Beto', nota: 100 }])
+  .map(m => m.e).join('') === '🎤⭐💯🔥🎯' && medalhas('Cris', []).length === 0, 'medalhas');
 async function carregar() {
   render(); // mostra as demos já, mesmo se o banco local falhar
   try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll())]; render(); }
@@ -1456,9 +1492,11 @@ function terminar() {
   }
   if (item.cantor2) return fimBatalha(item, tocador, placar, atual.dono);
   const { nota, afinacao, presenca } = calcNota(placar);
+  const antesMedalha = historico.slice();
   historico.unshift({ codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor, nota, quando: Date.now() });
   historico.length = Math.min(historico.length, 300); // shortcut: guarda só as 300 últimas; aumentar se a família quiser mais
   salvarHist();
+  avisarMedalhas(item.cantor, antesMedalha);
   $('#notaCantor').textContent = item.cantor || '';
   $('#notaFoto').innerHTML = item.cantor ? avatar(item.cantor) : '';
   if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
@@ -1488,12 +1526,14 @@ function calcNota(placar) {
 console.assert(JSON.stringify(calcNota([{ quadros: 20, voz: 20, tons: 10, acerto: 8 }, { quadros: 5 }])) === '{"nota":88,"afinacao":80,"presenca":100}' && calcNota([]).nota === null, 'calcNota');
 function fimBatalha(item, tocador, placar, dono) {
   const [a, b] = [0, 1].map(lado => calcNota(placar.filter((_, j) => dono[j] === lado)));
-  const agora = Date.now();
+  const agora = Date.now(), antesMedalha = historico.slice();
   historico.unshift({ codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor2, nota: b.nota, quando: agora },
                     { codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor, nota: a.nota, quando: agora });
+  const semNota = a.nota == null && b.nota == null, na = a.nota ?? -1, nb = b.nota ?? -1;
+  if (!semNota && na !== nb) historico[na > nb ? 1 : 0].venceu = true; // [0] é o 2º cantor, [1] o 1º
   historico.length = Math.min(historico.length, 300);
   salvarHist();
-  const semNota = a.nota == null && b.nota == null, na = a.nota ?? -1, nb = b.nota ?? -1;
+  avisarMedalhas(item.cantor, antesMedalha); avisarMedalhas(item.cantor2, antesMedalha);
   $('#notaCantor').textContent = semNota ? '' : na === nb ? 'Empate!' : `${na > nb ? item.cantor : item.cantor2} venceu!`;
   $('#notaFoto').innerHTML = semNota || na === nb ? '' : avatar(na > nb ? item.cantor : item.cantor2);
   if (semNota) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), Math.max(na, nb));
