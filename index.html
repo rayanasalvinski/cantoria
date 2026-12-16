@@ -111,6 +111,10 @@
   .troca { display:flex; align-items:flex-start; gap:12px; margin:4px 0 14px; font-weight:400; cursor:pointer; }
   .troca input { flex:none; width:24px; height:24px; min-height:0; margin:2px 0 0; accent-color:var(--mostarda); }
   .troca b { display:block; } .troca small { color:var(--apagado); }
+  #ctlVez { margin:12px 0; padding:16px 18px; border-radius:20px; background:var(--coral); color:#2a0d06; font-weight:800; font-size:1.25rem; line-height:1.25; animation:subir .3s ease-out; }
+  #ctlVez small { display:block; font-weight:600; font-size:.95rem; }
+  #ctlVez.minha-vez { background:var(--mostarda); color:var(--escuro); animation:pulso 1.6s ease-in-out infinite; }
+  #ctlPedido { display:grid; gap:10px; margin-top:8px; }
   /* aba Músicas */
   #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
   .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
@@ -664,7 +668,7 @@
       <li><b>Tema da festa:</b> na tela inicial, o botão <b>Tema</b> troca as cores, os efeitos e as piadinhas: Natal, Réveillon, festa junina ou aniversário (com o nome de quem faz anos). No automático, o app escolhe pela data.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
-      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim.</li>
+      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
       <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
     <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
@@ -693,6 +697,7 @@
     <button class="botao" id="ctlSair">Sair</button></header>
   <p class="dica" id="ctlStatus" aria-live="polite">Conectando…</p>
   <div id="ctlVoto" hidden></div>
+  <div id="ctlVez" hidden aria-live="assertive"></div>
   <div id="ctlAgora"></div>
   <div class="ctl-reacoes" id="ctlReacoes" hidden></div>
   <div class="ctl-botoes">
@@ -709,6 +714,14 @@
   <h2>Músicas da TV</h2>
   <input id="ctlBusca" type="search" placeholder="Buscar música ou artista" aria-label="Buscar música ou artista">
   <ul class="lista" id="ctlLista"></ul>
+  <form id="ctlPedido" hidden>
+    <h2>Pedir uma música</h2>
+    <p class="dica">Não achou? Peça aqui: o pedido aparece na aba Pedidos da TV.</p>
+    <input name="titulo" required maxlength="60" placeholder="Nome da música" aria-label="Nome da música">
+    <input name="artista" maxlength="60" placeholder="Artista (se souber)" aria-label="Artista">
+    <button class="botao forte">Enviar pedido</button>
+  </form>
+  <p><button class="botao" id="ctlPedirBtn">Não achou? Pedir uma música</button></p>
 </div>
 <dialog id="dlgTv"aria-labelledby="tvTitulo"><div class="dentro">
   <h3 id="tvTitulo">Cantar na TV</h3>
@@ -2400,6 +2413,10 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
     const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
     if (p.agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
     avisar(`${cantor || 'Alguém'} ${p.agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
+  } else if (p.tipo === 'pedido') {
+    const t = v => String(v ?? '').trim().slice(0, 60), titulo = t(p.titulo); if (!titulo) return;
+    if (!pedidos.some(x => x.titulo.toLowerCase() === titulo.toLowerCase())) { pedidos.push({ titulo, artista: t(p.artista), quem: t(p.quem).slice(0, 30) }); salvarPedidos(); }
+    return avisar(`${t(p.quem).slice(0, 30) || 'Alguém'} pediu ${titulo}`);
   } else if (p.tipo === 'pausa') $('#pausa').onclick();
   else if (p.tipo === 'proxima') $('#proxima').onclick();
   else if (p.tipo === 'tom') aplicarTom(tomAtual() + Math.sign(+p.delta || 0));
@@ -2494,9 +2511,23 @@ async function sairControle() {
   history.replaceState(null, '', location.pathname);
   if (c) await supa.removeChannel(c);
 }
+// "Você é o próximo!": o celular compara o nome escrito com quem está cantando e com a fila
+const nomesDe = txt => String(txt || '').split(/ e | × /).map(semAcento).filter(Boolean);
+let ultimoAvisoVez = '';
+function avisoDaVez(e) {
+  const eu = semAcento($('#ctlNome').value || ''), sou = txt => !!eu && nomesDe(txt).includes(eu);
+  const fila = Array.isArray(e?.fila) ? e.fila : [], pos = fila.findIndex(f => sou(f.cantor));
+  let html = '', chave = '', minha = false;
+  if (e?.tocando && sou(e.tocando.cantor)) { html = `🎤 É a sua vez!<small>${esc(String(e.tocando.titulo))}. Vá até o microfone.</small>`; chave = 'agora:' + e.tocando.titulo; minha = true; }
+  else if (pos === 0) { html = `Você é o próximo!<small>${esc(String(fila[0].titulo))}. Prepare a voz.</small>`; chave = 'prox:' + fila[0].titulo; }
+  else if (pos > 0) html = `Você está em ${pos + 1}º na fila<small>${esc(String(fila[pos].titulo))}</small>`;
+  $('#ctlVez').hidden = !html; $('#ctlVez').innerHTML = html; $('#ctlVez').classList.toggle('minha-vez', minha);
+  if (chave && chave !== ultimoAvisoVez) navigator.vibrate?.(minha ? [200, 100, 200] : [120, 80, 120]); // vibra uma vez por aviso
+  ultimoAvisoVez = chave;
+}
 function renderControle(status) {
   if (status != null) $('#ctlStatus').textContent = status;
-  const e = estadoCel;
+  const e = estadoCel; avisoDaVez(e);
   $('#ctlAgora').innerHTML = e?.tocando ? `<small class="dica">Tocando agora</small><b>${esc(String(e.tocando.titulo))}</b><span class="dica">com ${esc(String(e.tocando.cantor))}</span>`
     : '<small class="dica">Nada tocando agora.</small>';
   $('#ctlPausa').innerHTML = ic(e?.pausado ? 'play' : 'pause'); $('#ctlPausa').setAttribute('aria-label', e?.pausado ? 'Continuar' : 'Pausar');
@@ -2521,6 +2552,13 @@ $('#ctlLista').onclick = e => {
   cmd({ tipo: 'fila', codigo, cantor, agora }); avisar(agora ? 'Pedido enviado para a TV' : 'Música enviada para a fila');
 };
 $('#ctlBusca').oninput = () => renderControle();
+$('#ctlNome').oninput = () => avisoDaVez(estadoCel);
+$('#ctlPedirBtn').onclick = () => { const f = $('#ctlPedido'); f.hidden = false; f.titulo.value = $('#ctlBusca').value.trim(); $('#ctlPedirBtn').hidden = true; f.titulo.focus(); };
+$('#ctlPedido').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  cmd({ tipo: 'pedido', titulo: f.titulo.value.trim(), artista: f.artista.value.trim(), quem: $('#ctlNome').value.trim() });
+  f.reset(); f.hidden = true; $('#ctlPedirBtn').hidden = false; avisar('Pedido enviado para a TV');
+};
 $('#ctlPausa').onclick = () => cmd({ tipo: 'pausa' });
 $('#ctlProxima').onclick = () => cmd({ tipo: 'proxima' });
 $('#ctlTomMenos').onclick = () => cmd({ tipo: 'tom', delta: -1 });
