@@ -47,8 +47,10 @@
   .marca .ic { width:26px; height:26px; color:var(--mostarda); }
 
   main { max-width:760px; margin:0 auto; padding:4px 20px 24px; }
+  .botao.contorno { background:none; box-shadow:inset 0 0 0 2px var(--linha); } .botao.contorno:hover { box-shadow:inset 0 0 0 2px var(--apagado); }
+  @media (max-width:420px) { #ajudaTopo span { display:none; } #ajudaTopo { width:46px; padding:0; } }
   .chamada { margin:18px 0 18px; font-weight:800; font-size:clamp(2.2rem,9vw,3.6rem); line-height:.98; letter-spacing:-.04em; }
-  h2 { margin:22px 0 10px; font-weight:800; font-size:1.7rem; letter-spacing:-.03em; }
+  h2 { margin:26px 0 12px; font-weight:800; font-size:clamp(1.7rem,5vw,2.1rem); letter-spacing:-.035em; }
 
   /* campos */
   input, select, textarea { width:100%; min-height:52px; padding:12px 16px; border:2px solid transparent; border-radius:14px; background:var(--sup); font-size:1.05rem; }
@@ -62,12 +64,41 @@
   #voz.ouvindo { background:var(--coral); color:#2a0d06; animation:pulso 1.2s ease-in-out infinite; }
   @keyframes pulso { 50% { box-shadow:0 0 0 10px rgba(255,122,92,.22); } }
 
-  /* faixa da fila na tela inicial */
-  #faixaFila { display:flex; align-items:center; gap:12px; margin-top:14px; padding:10px 10px 10px 18px; border-radius:20px; background:var(--mostarda); color:var(--escuro); }
-  #faixaFila p { flex:1; min-width:0; margin:0; line-height:1.25; }
-  #faixaFila b { display:block; font-weight:800; }
-  #faixaFila span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  #faixaFila .botao { background:var(--escuro); color:var(--mostarda); }
+  /* tela inicial: o palco aceso */
+  .palco-card { position:relative; overflow:hidden; margin-top:14px; padding:22px 22px 20px; border-radius:28px; color:var(--escuro);
+    background:radial-gradient(120% 90% at 100% 0%, #FFD98A 0%, transparent 55%), linear-gradient(150deg, #F7C25E, var(--mostarda) 55%, #E39A22); }
+  .palco-card .chamada { position:relative; margin:0 0 8px; max-width:12ch; }
+  #palcoSub { position:relative; margin:0 0 16px; max-width:36ch; font-weight:600; }
+  .botao.escuro { background:var(--escuro); color:var(--mostarda); } .botao.escuro:hover { background:#2e2410; }
+  .eq { position:absolute; right:20px; top:22px; display:flex; align-items:flex-end; gap:4px; height:44px; opacity:.3; }
+  .eq i { width:7px !important; }
+  .eq i { width:9px; height:100%; border-radius:5px; background:var(--escuro); transform-origin:bottom; animation:eq 1.1s ease-in-out infinite alternate; }
+  .eq i:nth-child(2n) { animation-duration:.8s; } .eq i:nth-child(3n) { animation-duration:1.4s; } .eq i:nth-child(4) { animation-delay:-.5s; } .eq i:nth-child(6) { animation-delay:-.3s; }
+  @keyframes eq { from { transform:scaleY(.2); } to { transform:scaleY(1); } }
+  .atalhos { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .atalho { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:10px; align-items:center; padding:14px; border:0; border-radius:20px; background:var(--sup); text-align:left; transition:background .15s, transform .1s; }
+  .atalho:hover { background:var(--sup2); } .atalho:active { transform:scale(.96); }
+  .atalho .ic { grid-row:span 2; width:26px; height:26px; color:var(--mostarda); }
+  .atalho b { font-weight:800; line-height:1.2; } .atalho small { color:var(--apagado); font-size:.8rem; line-height:1.25; }
+  .capas { display:flex; gap:12px; margin:0 -20px; padding:0 20px 6px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .capas::-webkit-scrollbar { display:none; }
+  .capa { flex:none; width:140px; padding:0; border:0; background:none; text-align:left; scroll-snap-align:start; }
+  .capa .arte { display:grid; place-items:center; aspect-ratio:1; margin-bottom:8px; border-radius:22px; font-weight:800; font-size:3.4rem; letter-spacing:-.05em; color:rgba(29,22,6,.82); transition:transform .15s; }
+  .capa:hover .arte { transform:translateY(-3px) rotate(-1.5deg); }
+  .capa b { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; }
+  .capa small { color:var(--apagado); font-size:.85rem; }
+  .inicio-dir .campo-busca { margin-top:18px; }
+  @media (min-width:1000px) {
+    main { max-width:1120px; }
+    .inicio-grade { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:32px; align-items:start; }
+    .inicio-esq { position:sticky; top:84px; } .inicio-dir .campo-busca { margin-top:14px; }
+  }
+  /* telas entrando */
+  main > section:not([hidden]) { animation:entra .28s ease-out; }
+  @keyframes entra { from { opacity:0; transform:translateY(10px); } }
+  .lista.cascata > li { animation:entra .35s ease-out both; }
+  .lista.cascata > li:nth-child(2) { animation-delay:.04s; } .lista.cascata > li:nth-child(3) { animation-delay:.08s; } .lista.cascata > li:nth-child(4) { animation-delay:.12s; }
+  .lista.cascata > li:nth-child(5) { animation-delay:.16s; } .lista.cascata > li:nth-child(n+6) { animation-delay:.2s; }
 
   /* categorias */
   .chips { display:flex; gap:8px; margin:16px -20px 4px; padding:2px 20px 10px; overflow-x:auto; scrollbar-width:none; }
@@ -78,10 +109,11 @@
 
   /* listas */
   .lista { list-style:none; margin:0; padding:0; }
-  .item { display:flex; align-items:center; gap:4px; min-height:72px; padding:8px 0; border-bottom:1px solid var(--linha); }
+  .item { display:flex; align-items:center; gap:4px; min-height:72px; margin-bottom:8px; padding:8px 8px 8px 10px; border-radius:20px; background:rgba(21,58,51,.55); transition:background .15s; }
+  .item:hover { background:var(--sup); }
   .principal { flex:1; min-width:0; display:flex; align-items:center; gap:14px; padding:4px 0; border:0; background:none; text-align:left; }
   .disco { display:grid; place-items:center; flex:none; width:50px; height:50px; border-radius:50%; background:var(--sup); color:var(--mostarda); transition:background .15s, color .15s, transform .1s; }
-  .principal:hover .disco { background:var(--mostarda); color:var(--escuro); }
+  .principal:hover .disco, .principal:focus-visible .disco { background:var(--mostarda); color:var(--escuro); box-shadow:0 0 0 4px rgba(242,179,61,.25); }
   .principal:active .disco { transform:scale(.9); }
   .textos { flex:1; min-width:0; }
   .textos b { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; font-size:1.08rem; }
@@ -121,11 +153,13 @@
   @media (min-width:640px) { .linha-pedido { grid-template-columns:2fr 2fr 1.4fr auto; } .linha-pedido input:first-child, .linha-pedido .botao { grid-column:auto; } }
 
   /* barra de baixo */
-  #barraBaixo { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(11,34,30,.94); backdrop-filter:blur(12px); border-top:1px solid var(--linha); }
-  #barraBaixo button { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:62px; padding:6px 4px; border:0; border-radius:14px; background:none; color:var(--apagado); font-size:.76rem; font-weight:700; }
-  #barraBaixo button.ativo { color:var(--mostarda); }
+  #barraBaixo { position:fixed; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:4; display:flex; justify-content:space-between; max-width:520px; margin:0 auto; padding:6px; border-radius:28px;
+    background:rgba(21,58,51,.82); backdrop-filter:blur(16px) saturate(1.4); -webkit-backdrop-filter:blur(16px) saturate(1.4); box-shadow:0 14px 34px rgba(0,0,0,.4), inset 0 0 0 1px rgba(246,239,227,.08); }
+  #barraLuz { position:absolute; top:6px; bottom:6px; left:0; width:0; border-radius:22px; background:var(--mostarda); transition:transform .35s cubic-bezier(.3,1.4,.5,1), width .35s cubic-bezier(.3,1.4,.5,1); pointer-events:none; }
+  #barraBaixo button { position:relative; z-index:1; flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; padding:7px 2px; border:0; border-radius:22px; background:none; color:var(--apagado); font-size:.74rem; font-weight:700; transition:color .2s; }
+  #barraBaixo button.ativo { color:var(--escuro); }
   #barraBaixo button.ativo .ic { stroke-width:2.4; }
-  .selo { position:absolute; top:0; right:8px; min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; line-height:19px; }
+  .selo { position:absolute; top:0; right:calc(50% - 26px); min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; line-height:19px; }
 
   /* janelas (diálogos) */
   dialog { width:min(520px,100%); max-width:100%; margin:auto auto 0; padding:0; border:0; border-radius:26px 26px 0 0; background:var(--sup); color:var(--creme); }
@@ -133,7 +167,17 @@
   dialog::backdrop { background:rgba(5,18,16,.72); }
   dialog[open] { animation:subir .22s ease-out; }
   @keyframes subir { from { transform:translateY(28px); opacity:0; } }
-  #dlgAjuda .dentro { max-height:85vh; overflow:auto; }
+  #dlgAjuda { width:100%; height:100%; max-height:none; margin:0; border-radius:0; background:var(--fundo); }
+  #dlgAjuda .dentro { max-width:720px; height:100%; margin:0 auto; overflow:auto; padding-top:max(24px, env(safe-area-inset-top)); }
+  .guia-topo { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  #dlgAjuda h3 { font-size:clamp(1.8rem,6vw,2.6rem); }
+  .passos { list-style:none; counter-reset:passo; display:grid; gap:10px; margin:0 0 18px; padding:0; }
+  .passos li { counter-increment:passo; display:grid; grid-template-columns:44px 1fr; column-gap:12px; margin:0; padding:14px 16px; border-radius:18px; background:var(--sup); }
+  .passos li::before { content:counter(passo); grid-row:span 2; display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--mostarda); color:var(--escuro); font-weight:800; font-size:1.3rem; }
+  .passos span { color:var(--apagado); font-size:.95rem; }
+  .guia-busca { margin-bottom:6px; } #guiaBusca { padding-left:50px; background:var(--sup); }
+  #convite { position:fixed; left:12px; right:12px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:5; display:flex; align-items:center; gap:10px; max-width:560px; margin:0 auto; padding:10px 10px 10px 18px; border-radius:20px; background:var(--sup2); box-shadow:0 12px 30px rgba(0,0,0,.35); animation:subir .3s ease-out; }
+  #convite span { flex:1; font-weight:600; font-size:.95rem; }
   #dlgAjuda details { border-bottom:1px solid var(--linha); }
   #dlgAjuda summary { padding:14px 2px; font-weight:700; cursor:pointer; list-style-position:inside; }
   #dlgAjuda details p, #dlgAjuda details ul { margin:0 0 14px; color:var(--apagado); line-height:1.5; }
@@ -264,7 +308,12 @@
   #notaMsg { margin:6px 0 0; font-size:1.35rem; font-weight:700; }
   #gravando { display:inline-block; margin:10px 0 0 6px; padding:4px 12px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.86rem; font-weight:800; animation:pulso 1.6s ease-in-out infinite; }
   #notaGravacao { justify-content:center; margin-bottom:12px; }
-  #notaProx { margin:0 0 18px; color:var(--apagado); }
+  #notaProx { margin:0 0 10px; color:var(--apagado); }
+  #notaTempo { width:min(320px,80vw); margin:0 0 14px; }
+  #notaBarra { height:6px; border-radius:3px; background:var(--linha); overflow:hidden; }
+  #notaBarra div { height:100%; width:100%; background:var(--mostarda); transform-origin:left; }
+  #notaContagem { margin:6px 0 0; color:var(--apagado); font-size:.95rem; font-variant-numeric:tabular-nums; }
+  #notaAcoes { justify-content:center; }
 
   @media (min-width:900px) { body { font-size:18px; } .chamada { margin-top:28px; }
     .dock { max-width:860px; } .dock .redondo { width:56px; height:56px; } .dock .grande { width:78px; height:78px; } .tom .redondo { width:44px; height:44px; } .tom-valor { width:56px; font-size:1.2rem; } }
@@ -302,26 +351,38 @@
 <header class="topo">
   <p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Cantoria</span></p>
   <button class="botao" id="instalar" hidden>Instalar app</button>
-  <button class="redondo" id="ajudaTopo" title="Ajuda" aria-label="Ajuda: o que dá para fazer"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></button>
+  <button class="botao contorno" id="ajudaTopo" title="Guia de uso" aria-label="Guia de uso"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Guia</span></button>
   <button class="redondo" id="tvTopo" title="Enviar para a TV" aria-label="Enviar para a TV"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg></button>
   <button class="botao forte" data-aba="adicionar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
 </header>
 
 <main>
-  <section id="catalogo">
-    <h1 class="chamada">Quem canta agora?</h1>
+  <section id="catalogo"><div class="inicio-grade"><div class="inicio-esq">
+    <div class="palco-card">
+      <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 class="chamada" id="palcoTitulo">Quem canta agora?</h1>
+      <p id="palcoSub">Ninguém na fila ainda. Escolha uma música ou deixe o app sortear.</p>
+      <div class="linha-botoes">
+        <button class="botao escuro" id="comecarFaixa" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button>
+        <button class="botao escuro" id="aleatoria"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Cantar uma aleatória</button>
+      </div>
+    </div>
+    <div class="atalhos">
+      <button class="atalho" data-aba="fila"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg><b>Modo festa</b><small>Sorteio e placar da noite</small></button>
+      <button class="atalho" id="atalhoControle"><svg class="ic" aria-hidden="true"><use href="#i-queue"/></svg><b>Fila pelo celular</b><small>Cada um entra pelo QR code</small></button>
+      <button class="atalho" id="atalhoTv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><b>Levar para a TV</b><small>Palco e tela de espera</small></button>
+      <button class="atalho" id="atalhoGuia"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><b>Guia</b><small>Como usar cada parte</small></button>
+    </div>
+    <div id="maisCantadasBox" hidden><h2>Mais cantadas</h2><div class="capas" id="capas"></div></div>
+    </div><div class="inicio-dir">
     <div class="campo-busca">
       <svg class="ic lupa" aria-hidden="true"><use href="#i-search"/></svg>
       <input id="q" type="search" placeholder="Música, artista ou número" autocomplete="off" aria-label="Buscar música">
       <button class="redondo" id="voz" type="button" title="Buscar falando" aria-label="Buscar falando"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
     </div>
-    <div id="faixaFila" hidden>
-      <p><b id="faixaTexto"></b><span id="faixaSub"></span></p>
-      <button class="botao" id="comecarFaixa"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar</button>
-    </div>
     <div class="chips" id="chips" role="toolbar" aria-label="Categorias"></div>
     <ul class="lista" id="lista"></ul>
-  </section>
+  </div></div></section>
 
   <section id="fila" hidden>
     <h2>Modo festa</h2>
@@ -398,7 +459,7 @@
   </section>
 </main>
 
-<nav id="barraBaixo" aria-label="Telas">
+<nav id="barraBaixo" aria-label="Telas"><span id="barraLuz" aria-hidden="true"></span>
   <button data-aba="catalogo" data-ir="inicio" class="ativo"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Início</button>
   <button data-aba="fila"><svg class="ic" aria-hidden="true"><use href="#i-queue"/></svg>Fila<b class="selo" id="nFila" hidden></b></button>
   <button data-aba="catalogo" data-ir="Favoritas"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Favoritas</button>
@@ -465,7 +526,12 @@
       <button class="botao" id="gravOuvir">Ouvir a gravação</button>
       <button class="botao forte" id="gravCompartilhar">Compartilhar</button>
     </div>
-    <button class="botao" id="notaFechar">Voltar ao início</button>
+    <div id="notaTempo"><div id="notaBarra"><div></div></div><p id="notaContagem" aria-live="off"></p></div>
+    <div class="linha-botoes" id="notaAcoes">
+      <button class="botao forte" id="notaSeguir">Próxima agora</button>
+      <button class="botao" id="notaFicar">Ficar nesta tela</button>
+      <button class="botao" id="notaFechar">Voltar ao início</button>
+    </div>
   </div>
 </div>
 
@@ -520,8 +586,16 @@
   <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
 </div></dialog>
 <dialog id="dlgAjuda" aria-labelledby="ajudaTitulo"><div class="dentro">
-  <h3 id="ajudaTitulo">O que dá para fazer</h3>
-  <p class="dica">Toque num assunto para ver como usar.</p>
+  <div class="guia-topo"><h3 id="ajudaTitulo">Guia do Cantoria</h3>
+    <button class="redondo" data-fechar title="Fechar o guia" aria-label="Fechar o guia"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <ol class="passos" aria-label="Primeiros passos">
+    <li><b>Escolha a música</b><span>Busque pelo nome, artista, um pedaço da letra ou fale no 🎤.</span></li>
+    <li><b>Escreva quem canta</b><span>Toque no ▶ para cantar já, ou no ＋ para pôr na fila.</span></li>
+    <li><b>Ligue o microfone</b><span>No palco, toque no microfone para ganhar nota no fim.</span></li>
+  </ol>
+  <div class="campo-busca guia-busca"><svg class="ic lupa" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="guiaBusca" type="search" placeholder="Procurar no guia: tom, fila, TV…" autocomplete="off" aria-label="Procurar no guia"></div>
+  <p class="dica" id="guiaVazio" hidden>Nada no guia com essa palavra. Tente outra, como "nota" ou "música".</p>
   <details><summary>Cantar uma música</summary>
     <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre.</p></details>
   <details><summary>Fila de cantores</summary>
@@ -548,6 +622,9 @@
     <p>As músicas ficam só neste aparelho. Em <b>+ Música → Backup</b> você salva tudo num arquivo ou liga o backup automático numa pasta. Em <b>Espaço no aparelho</b> você vê quanto cada música ocupa e apaga as que ninguém canta. Para ter o ícone na tela, use <b>Instalar app</b> (ou, no iPhone, Compartilhar → Adicionar à Tela de Início).</p></details>
   <div class="botoes"><button class="botao forte" data-fechar>Entendi</button></div>
 </div></dialog>
+<div id="convite" hidden role="status"><span>Primeira vez por aqui? O guia mostra tudo em 1 minuto.</span>
+  <button class="botao forte" id="conviteAbrir">Ver o guia</button>
+  <button class="redondo" id="conviteFechar" title="Fechar" aria-label="Fechar o convite"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
 <dialog id="dlgRetro" aria-labelledby="retroTitulo"><div class="dentro">
   <h3 id="retroTitulo">Retrospectiva</h3>
   <img id="retroImg" alt="" style="width:100%;border-radius:16px">
@@ -971,7 +1048,18 @@ async function retrospectiva(ano) {
   $('#retroCompartilhar').onclick = () => compartilharGravacao(arq); // mesmo caminho da gravação: menu de compartilhar no celular, baixa no computador
   $('#dlgRetro').showModal();
 }
-$('#ajudaTopo').onclick = () => $('#dlgAjuda').showModal();
+function abrirGuia() { $('#convite').hidden = true; gravar('viuGuia', true); $('#guiaBusca').value = ''; filtrarGuia(); $('#dlgAjuda').showModal(); }
+function filtrarGuia() { // mostra só os assuntos com todas as palavras digitadas, já abertos
+  const q = semAcento($('#guiaBusca').value); let achou = 0;
+  $('#dlgAjuda').querySelectorAll('details').forEach(d => {
+    const ok = !q || combina(semAcento(d.textContent), q); d.hidden = !ok; d.open = !!q && ok; achou += ok;
+  });
+  $('#guiaVazio').hidden = !!achou;
+}
+$('#ajudaTopo').onclick = abrirGuia; $('#conviteAbrir').onclick = abrirGuia;
+$('#guiaBusca').oninput = filtrarGuia;
+$('#conviteFechar').onclick = () => { $('#convite').hidden = true; gravar('viuGuia', true); };
+if (!ler('viuGuia', false) && !new URLSearchParams(location.search).get('controle')) setTimeout(() => { if ($('#palco').hidden) $('#convite').hidden = false; }, 1500);
 $('#retroMes').onclick = () => retrospectiva(false);
 $('#retroAno').onclick = () => retrospectiva(true);
 function renderHist() {
@@ -1121,7 +1209,7 @@ function vazio(qBruto) {
   return `Ainda não há músicas em ${esc(cat)}.<br><button class="botao" data-aba="adicionar">Adicionar música</button>`;
 }
 function render() {
-  renderHist(); // depende do catálogo (botão "cantar de novo")
+  renderHist(); renderCapas(); // depende do catálogo (botão "cantar de novo")
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
   trechos = new Map();
   $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
@@ -1167,12 +1255,30 @@ function syncBarra() {
   const aba = [...document.querySelectorAll('main > section')].find(s => !s.hidden)?.id;
   document.querySelectorAll('#barraBaixo button').forEach(b => b.classList.toggle('ativo',
     b.dataset.aba === aba && (aba !== 'catalogo' || (b.dataset.ir === FAV) === (cat === FAV))));
+  const a = $('#barraBaixo button.ativo'), luz = $('#barraLuz'); // o destaque desliza até a aba ativa
+  luz.hidden = !a; if (a) { luz.style.width = a.offsetWidth + 'px'; luz.style.transform = `translateX(${a.offsetLeft}px)`; }
 }
+addEventListener('resize', () => syncBarra());
+document.fonts?.ready.then(() => syncBarra()); // a largura das abas muda quando a fonte chega
 function abrirAba(aba, ir) {
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== aba);
   if (ir) { cat = ir === 'inicio' ? (Object.keys(vezes).length ? TOP : 'Todas') : ir; $('#q').value = ''; }
   render(); syncBarra(); scrollTo(0, 0);
+  const l = $(`#${aba} .lista`); if (l) { l.classList.add('cascata'); setTimeout(() => l.classList.remove('cascata'), 700); }
 }
+$('#aleatoria').onclick = () => pedirCantor(catalogo[Math.floor(Math.random() * catalogo.length)], 'cantar');
+$('#atalhoControle').onclick = () => abrirControleTV();
+$('#atalhoTv').onclick = () => $('#tvTopo').click();
+$('#atalhoGuia').onclick = () => abrirGuia();
+const CORES_CAPA = [['#F7C25E','#E39A22'],['#FF9A7A','#F0623F'],['#9FE6CC','#4FBF98'],['#F6EFE3','#D9C9AE'],['#FFC9A8','#F08F5A'],['#C9E88A','#8FBF3C']];
+function renderCapas() { // mais cantadas: capa colorida pela categoria, sem precisar de imagem
+  const top = catalogo.filter(m => vezes[m.codigo]).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 10);
+  $('#maisCantadasBox').hidden = !top.length;
+  $('#capas').innerHTML = top.map(m => { const [c1, c2] = CORES_CAPA[Math.max(0, CATS.indexOf(m.categoria)) % CORES_CAPA.length];
+    return `<button class="capa" data-cantar="${esc(m.codigo)}" aria-label="Cantar ${esc(m.titulo)}"><span class="arte" style="background:linear-gradient(145deg,${c1},${c2})" aria-hidden="true">${esc(m.titulo.trim()[0] || '♪')}</span>
+      <b>${esc(m.titulo)}</b><small>cantada ${vezes[m.codigo]}×</small></button>`; }).join('');
+}
+$('#capas').onclick = e => { const c = e.target.closest('[data-cantar]')?.dataset.cantar, m = catalogo.find(x => x.codigo === c); if (m) pedirCantor(m, 'cantar'); };
 document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => abrirAba(b.dataset.aba, b.dataset.ir));
 
 // ---------- Fila ----------
@@ -1224,8 +1330,9 @@ function renderFila() {
   $('#nFila').textContent = fila.length; $('#nFila').hidden = !fila.length;
   $('#proxima').disabled = !p;
   $('#proxInfo').textContent = p ? `Próxima: ${p.m.titulo}, com ${quem(p)}` : 'Fila vazia';
-  $('#faixaFila').hidden = !p;
-  if (p) { $('#faixaTexto').textContent = `${fila.length} na fila`; $('#faixaSub').textContent = `Primeiro: ${quem(p)}, ${p.m.titulo}`; }
+  $('#comecarFaixa').hidden = !p; $('#aleatoria').hidden = !!p;
+  $('#palcoTitulo').textContent = p ? `${fila.length} na fila` : 'Quem canta agora?';
+  $('#palcoSub').textContent = p ? `Primeiro: ${quem(p)}, com ${p.m.titulo}.` : 'Ninguém na fila ainda. Escolha uma música ou deixe o app sortear.';
   $('#listaFila').innerHTML = fila.length ? fila.map((f, i) => `
     <li class="item"><span class="pos">${i + 1}º</span>
       <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span>
@@ -1636,7 +1743,7 @@ async function contagem(sessao) {
 }
 async function tocarFila() {
   fecharVotacao(); $('#cumpriu').hidden = true;
-  clearTimeout(timerNota);
+  clearInterval(timerNota);
   const sessao = ++sessaoPalco;
   const saida = await cadeia();
   const item = fila.shift(); renderFila();
@@ -1756,6 +1863,29 @@ function piada(faixas, valor, trocas) { // sorteia uma frase da faixa, sem repet
 }
 console.assert(PIADAS[0][1].includes(PIADAS.findLast(([m]) => 39 >= m)[1][0]) && PIADAS.findLast(([m]) => 90 >= m)[0] === 90 &&
   !/\{/.test(piada(PIADAS, 95, { n: 'Ana' })), 'piada');
+// tela da nota: espera um tempo com contagem visível; dá para seguir já ou ficar parado nela
+const seguirDepoisDaNota = () => fila.length ? tocarFila() : fecharPalco();
+function contagemNota(ms) {
+  clearInterval(timerNota);
+  const fim = Date.now() + ms, barra = $('#notaBarra div');
+  $('#notaTempo').hidden = $('#notaFicar').hidden = false;
+  $('#notaSeguir').textContent = fila.length ? 'Próxima agora' : 'Terminar';
+  barra.style.transition = 'none'; barra.style.transform = 'scaleX(1)'; barra.offsetWidth;
+  barra.style.transition = `transform ${ms}ms linear`; barra.style.transform = 'scaleX(0)';
+  const tique = () => {
+    const falta = Math.ceil((fim - Date.now()) / 1000);
+    if (falta <= 0) { clearInterval(timerNota); return seguirDepoisDaNota(); }
+    $('#notaContagem').textContent = `${fila.length ? 'Próxima música' : 'Fim'} em ${falta}s`;
+  };
+  tique(); timerNota = setInterval(tique, 250);
+}
+function pararContagem() {
+  clearInterval(timerNota); $('#notaFicar').hidden = true;
+  const barra = $('#notaBarra div'); barra.style.transition = 'none'; barra.style.transform = getComputedStyle(barra).transform;
+  $('#notaContagem').textContent = 'Parado. Toque em Próxima agora quando quiserem.';
+}
+$('#notaSeguir').onclick = () => { clearInterval(timerNota); seguirDepoisDaNota(); };
+$('#notaFicar').onclick = pararContagem;
 function terminar() {
   cancelAnimationFrame(loop);
   const { item, tocador, placar, amostras } = atual; tocador.parar();
@@ -1795,7 +1925,7 @@ function terminar() {
     $('#cumpriu').textContent = `${item.cantor} cumpriu o desafio: +${BONUS_DESAFIO} pontos`;
     $('#cumpriu').onclick = () => { entrada.extra = BONUS_DESAFIO; salvarHist(); renderFesta(); $('#cumpriu').hidden = true; avisar(`+${BONUS_DESAFIO} pontos para ${item.cantor}!`); };
   }
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, item.dupla ? historico.slice(0, 2) : [historico[0]]) || podeBonus ? 15000 : 6000);
+  contagemNota(abrirVotacao(item, item.dupla ? historico.slice(0, 2) : [historico[0]]) || podeBonus ? 30000 : 20000);
   atual = null; enviarEstado();
 }
 // nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
@@ -1827,7 +1957,7 @@ function fimBatalha(item, tocador, placar, dono) {
   $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' : piada(PIADAS_BATALHA, Math.abs(na - nb), { v, p });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[1], historico[0]]) ? 15000 : 8000);
+  contagemNota(abrirVotacao(item, [historico[1], historico[0]]) ? 30000 : 20000);
   atual = null; enviarEstado();
 }
 // ---------- Gravar a apresentação (música, já no tom escolhido, + voz, num arquivo de áudio) ----------
@@ -1866,8 +1996,8 @@ function ouvirGravacao(arq) {
   $('#gravOuvir').textContent = 'Parar';
   ouvinte.onended = () => { URL.revokeObjectURL(ouvinte.src); ouvinte = null; $('#gravOuvir').textContent = 'Ouvir a gravação'; };
 }
-$('#gravOuvir').onclick = () => { clearTimeout(timerNota); ouvirGravacao(ultimaGravacao); };
-$('#gravCompartilhar').onclick = () => { clearTimeout(timerNota); compartilharGravacao(ultimaGravacao); };
+$('#gravOuvir').onclick = () => { pararContagem(); ouvirGravacao(ultimaGravacao); };
+$('#gravCompartilhar').onclick = () => { pararContagem(); compartilharGravacao(ultimaGravacao); };
 const acoesGravacao = () => ultimaGravacao ? [
   { rotulo: 'Ouvir a última gravação', icone: 'play', fn: () => ouvirGravacao(ultimaGravacao) },
   { rotulo: 'Compartilhar a última gravação', icone: 'download', fn: () => compartilharGravacao(ultimaGravacao) },
@@ -1875,7 +2005,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 
 function fecharPalco() {
   fecharVotacao(); $('#cumpriu').hidden = true;
-  sessaoPalco++; clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  sessaoPalco++; clearInterval(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
@@ -1887,7 +2017,7 @@ $('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
 $('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausado = !pausado; botaoPausa(); };
 $('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
   if (!fila.length) return;
-  clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  clearInterval(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   pararGravacao().then(guardarGravacao);
   tocarFila();
 };
