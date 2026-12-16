@@ -318,6 +318,7 @@
 
   <section id="historico" hidden>
     <h2>Ranking</h2>
+    <div class="linha-botoes"><button class="botao" id="retroMes">Retrospectiva do mês</button><button class="botao" id="retroAno">Retrospectiva do ano</button></div>
     <ol class="lista" id="ranking"></ol>
     <h2>Histórico</h2>
     <ul class="lista" id="listaHist"></ul>
@@ -473,6 +474,11 @@
   <p class="dica" id="ctlUrl"></p>
   <p class="dica" id="ctlConectados">Esperando um celular…</p>
   <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
+</div></dialog>
+<dialog id="dlgRetro" aria-labelledby="retroTitulo"><div class="dentro">
+  <h3 id="retroTitulo">Retrospectiva</h3>
+  <img id="retroImg" alt="" style="width:100%;border-radius:16px">
+  <div class="botoes"><button class="botao" data-fechar>Fechar</button><button class="botao forte" id="retroCompartilhar">Compartilhar</button></div>
 </div></dialog>
 <dialog id="dlgEntrar" aria-labelledby="entrarTitulo"><div class="dentro">
   <h3 id="entrarTitulo">Usar como controle</h3>
@@ -818,6 +824,58 @@ function avisarMedalhas(nome, antes) { // compara com as medalhas que a pessoa j
   const novas = medalhas(nome).filter(m => !tinha.has(m.t));
   if (novas.length) avisar(`${nome} ganhou: ${novas.map(m => `${m.e} ${m.t}`).join(', ')}!`);
 }
+// ---------- Retrospectiva: destaques do mês ou do ano num cartão para mandar no grupo ----------
+function destaques(lista) {
+  const conta = f => { const c = {}; for (const h of lista) { const k = f(h); if (k) c[k] = (c[k] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
+  const comNota = lista.filter(h => h.nota != null && h.cantor), melhor = comNota.reduce((a, h) => !a || h.nota > a.nota ? h : a, null);
+  const pub = lista.filter(h => h.publico && h.cantor).reduce((a, h) => !a || h.publico > a.publico ? h : a, null);
+  return { total: lista.length, pessoas: new Set(lista.map(h => (h.cantor || '').trim().toLowerCase()).filter(Boolean)).size,
+           cantor: conta(h => h.cantor?.trim()), musica: conta(h => h.titulo), melhor, pub };
+}
+console.assert((d => d.total === 3 && d.pessoas === 2 && d.cantor[0] === 'Ana' && d.musica.join() === 'A,2' && d.melhor.nota === 90)(
+  destaques([{ cantor: 'Ana', titulo: 'A', nota: 70 }, { cantor: 'Ana', titulo: 'A', nota: 90 }, { cantor: 'Beto', titulo: 'B', nota: null }])), 'destaques');
+async function retrospectiva(ano) {
+  const hoje = new Date(), desde = new Date(hoje.getFullYear(), ano ? 0 : hoje.getMonth(), 1).getTime();
+  const nomePeriodo = ano ? String(hoje.getFullYear()) : hoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const lista = historico.filter(h => h.quando >= desde);
+  if (!lista.length) return avisar(`Ninguém cantou até o fim em ${nomePeriodo} ainda.`, true);
+  const d = destaques(lista), cor = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  await document.fonts.ready;
+  const cv = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 }), g = cv.getContext('2d');
+  const fonte = (peso, tam) => `${peso} ${tam}px "Bricolage Grotesque", system-ui, sans-serif`;
+  g.fillStyle = cor('--fundo'); g.fillRect(0, 0, 1080, 1350);
+  const luz = g.createRadialGradient(540, 0, 0, 540, 0, 900); luz.addColorStop(0, 'rgba(242,179,61,.28)'); luz.addColorStop(1, 'rgba(242,179,61,0)');
+  g.fillStyle = luz; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = cor('--mostarda'); g.font = fonte(800, 92); g.fillText('Cantoria', 80, 170);
+  g.fillStyle = cor('--creme'); g.font = fonte(600, 46); g.fillText(`Retrospectiva de ${nomePeriodo}`, 80, 240);
+  g.fillStyle = cor('--apagado'); g.font = fonte(500, 38);
+  g.fillText(`${d.total} música${d.total > 1 ? 's' : ''} cantada${d.total > 1 ? 's' : ''}${d.pessoas ? ` por ${d.pessoas} pessoa${d.pessoas > 1 ? 's' : ''}` : ''}`, 80, 300);
+  const blocos = [
+    d.cantor && ['🎤', 'Quem mais cantou', d.cantor[0], `${d.cantor[1]} música${d.cantor[1] > 1 ? 's' : ''}`],
+    d.musica && ['🎵', 'Música mais cantada', d.musica[0], `${d.musica[1]} vez${d.musica[1] > 1 ? 'es' : ''}`],
+    d.melhor && ['⭐', 'Melhor nota', `${d.melhor.cantor}, ${d.melhor.nota}`, d.melhor.titulo],
+    d.pub && ['❤️', 'Queridinho do público', d.pub.cantor, `${String(d.pub.publico).replace('.', ',')} estrelas em ${d.pub.titulo}`],
+  ].filter(Boolean);
+  const corta = (txt, max) => { let t = String(txt); while (g.measureText(t).width > max && t.length > 1) t = t.slice(0, -2) + '…'; return t; };
+  blocos.forEach(([e, rot, valor, sub], i) => {
+    const y = 380 + i * 225;
+    g.fillStyle = cor('--sup'); g.beginPath(); g.roundRect(80, y, 920, 195, 32); g.fill();
+    g.font = fonte(400, 84); g.fillText(e, 115, y + 125);
+    g.fillStyle = cor('--apagado'); g.font = fonte(600, 32); g.fillText(rot, 245, y + 62);
+    g.fillStyle = cor('--creme'); g.font = fonte(800, 56); g.fillText(corta(valor, 720), 245, y + 128);
+    g.fillStyle = cor('--mostarda'); g.font = fonte(500, 32); g.fillText(corta(sub, 720), 245, y + 172);
+  });
+  g.fillStyle = cor('--apagado'); g.font = fonte(500, 30); g.fillText('rayanasalvinski.github.io/cantoria', 80, 1290);
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  const arq = new File([blob], `cantoria-retrospectiva-${ano ? hoje.getFullYear() : hoje.toISOString().slice(0, 7)}.png`, { type: 'image/png' });
+  $('#retroTitulo').textContent = `Retrospectiva de ${nomePeriodo}`;
+  URL.revokeObjectURL($('#retroImg').src); $('#retroImg').src = URL.createObjectURL(arq);
+  $('#retroImg').alt = blocos.map(b => `${b[1]}: ${b[2]}, ${b[3]}`).join('. ');
+  $('#retroCompartilhar').onclick = () => compartilharGravacao(arq); // mesmo caminho da gravação: menu de compartilhar no celular, baixa no computador
+  $('#dlgRetro').showModal();
+}
+$('#retroMes').onclick = () => retrospectiva(false);
+$('#retroAno').onclick = () => retrospectiva(true);
 function renderHist() {
   const rk = ranking();
   $('#ranking').innerHTML = rk.length ? rk.map((r, i) => `
