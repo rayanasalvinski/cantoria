@@ -43,6 +43,7 @@
   /* topo */
   .topo { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 20px; padding-top:max(12px, env(safe-area-inset-top)); background:rgba(11,34,30,.94); backdrop-filter:blur(10px); }
   .marca { flex:1; display:flex; align-items:center; gap:8px; margin:0; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; }
+  @media (max-width:420px) { .marca span { display:none; } .topo { flex-wrap:wrap; } } /* celular: só o ícone, para caber ajuda, TV e + Música */
   .marca .ic { width:26px; height:26px; color:var(--mostarda); }
 
   main { max-width:760px; margin:0 auto; padding:4px 20px 24px; }
@@ -130,6 +131,12 @@
   dialog::backdrop { background:rgba(5,18,16,.72); }
   dialog[open] { animation:subir .22s ease-out; }
   @keyframes subir { from { transform:translateY(28px); opacity:0; } }
+  #dlgAjuda .dentro { max-height:85vh; overflow:auto; }
+  #dlgAjuda details { border-bottom:1px solid var(--linha); }
+  #dlgAjuda summary { padding:14px 2px; font-weight:700; cursor:pointer; list-style-position:inside; }
+  #dlgAjuda details p, #dlgAjuda details ul { margin:0 0 14px; color:var(--apagado); line-height:1.5; }
+  #dlgAjuda details ul { padding-left:20px; }
+  #dlgAjuda b { color:var(--creme); }
   .dentro { padding:24px 20px calc(20px + env(safe-area-inset-bottom)); }
   dialog h3 { margin:0 0 4px; font-weight:800; font-size:1.5rem; letter-spacing:-.03em; }
   dialog input, dialog textarea { background:var(--fundo); }
@@ -277,6 +284,7 @@
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
   <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></symbol>
   <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
   <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h13M4 12h13M4 18h8"/><path fill="currentColor" d="M16 15v6l5-3z"/></symbol>
@@ -290,8 +298,9 @@
 </defs></svg>
 
 <header class="topo">
-  <p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Cantoria</p>
+  <p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Cantoria</span></p>
   <button class="botao" id="instalar" hidden>Instalar app</button>
+  <button class="redondo" id="ajudaTopo" title="Ajuda" aria-label="Ajuda: o que dá para fazer"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></button>
   <button class="redondo" id="tvTopo" title="Enviar para a TV" aria-label="Enviar para a TV"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg></button>
   <button class="botao forte" data-aba="adicionar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
 </header>
@@ -503,6 +512,33 @@
   <p class="dica" id="ctlUrl"></p>
   <p class="dica" id="ctlConectados">Esperando um celular…</p>
   <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
+</div></dialog>
+<dialog id="dlgAjuda" aria-labelledby="ajudaTitulo"><div class="dentro">
+  <h3 id="ajudaTitulo">O que dá para fazer</h3>
+  <p class="dica">Toque num assunto para ver como usar.</p>
+  <details><summary>Cantar uma música</summary>
+    <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código ou por voz (🎤 na busca).</p></details>
+  <details><summary>Fila de cantores</summary>
+    <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Dá para salvar a fila como <b>playlist</b>.</p></details>
+  <details><summary>Durante a música (palco)</summary>
+    <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo.</li>
+      <li><b>Tom − e +</b> deixam a música mais grave ou mais aguda. O app lembra o tom de cada música.</li>
+      <li>No <b>⋯</b>: gravar a apresentação, ensaiar uma linha difícil (repete e mostra se a voz está acima ou abaixo), eco, letra maior, alto contraste, tela cheia e TV.</li></ul></details>
+  <details><summary>A nota</summary>
+    <p>A nota junta a <b>afinação</b> (se a voz bate com a melodia) e a <b>presença</b> (se cantou a letra toda). Para a afinação ficar exata nas suas músicas, use <b>Gravar a melodia cantando</b> no ⋯ da música.</p></details>
+  <details><summary>Batalha e modo festa</summary>
+    <ul><li><b>Batalha:</b> ao escolher quem canta, toque em <b>Batalha com outra pessoa</b>. Cada um canta uma linha e ganha quem tirar mais.</li>
+      <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li></ul></details>
+  <details><summary>TV e controle pelo celular</summary>
+    <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
+      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim.</li></ul></details>
+  <details><summary>Adicionar músicas</summary>
+    <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
+  <details><summary>Ranking, medalhas e retrospectiva</summary>
+    <p>Na aba <b>Ranking</b> ficam as maiores notas, as medalhas de cada pessoa (toque nelas para ver os nomes), o histórico e a <b>retrospectiva</b> do mês ou do ano para mandar no grupo.</p></details>
+  <details><summary>Backup e instalar o app</summary>
+    <p>As músicas ficam só neste aparelho. Em <b>+ Música → Backup</b> você salva tudo num arquivo ou liga o backup automático numa pasta. Para ter o ícone na tela, use <b>Instalar app</b> (ou, no iPhone, Compartilhar → Adicionar à Tela de Início).</p></details>
+  <div class="botoes"><button class="botao forte" data-fechar>Entendi</button></div>
 </div></dialog>
 <dialog id="dlgRetro" aria-labelledby="retroTitulo"><div class="dentro">
   <h3 id="retroTitulo">Retrospectiva</h3>
@@ -903,6 +939,7 @@ async function retrospectiva(ano) {
   $('#retroCompartilhar').onclick = () => compartilharGravacao(arq); // mesmo caminho da gravação: menu de compartilhar no celular, baixa no computador
   $('#dlgRetro').showModal();
 }
+$('#ajudaTopo').onclick = () => $('#dlgAjuda').showModal();
 $('#retroMes').onclick = () => retrospectiva(false);
 $('#retroAno').onclick = () => retrospectiva(true);
 function renderHist() {
