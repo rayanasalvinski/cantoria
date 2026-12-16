@@ -88,6 +88,7 @@
   .textos small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--apagado); font-size:.9rem; }
   .cod { margin-left:6px; opacity:.75; }
   .etiqueta { margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; vertical-align:2px; }
+  .trecho { display:block; color:var(--mostarda); font-style:italic; }
   #listaEspaco .pos { width:auto; min-width:84px; font-size:1rem; }
   .pos { flex:none; width:44px; font-weight:800; font-size:1.45rem; letter-spacing:-.03em; color:var(--apagado); font-variant-numeric:tabular-nums; }
   .pos.podio { color:var(--mostarda); }
@@ -521,7 +522,7 @@
   <h3 id="ajudaTitulo">O que dá para fazer</h3>
   <p class="dica">Toque num assunto para ver como usar.</p>
   <details><summary>Cantar uma música</summary>
-    <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código ou por voz (🎤 na busca).</p></details>
+    <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre.</p></details>
   <details><summary>Fila de cantores</summary>
     <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Dá para salvar a fila como <b>playlist</b>.</p></details>
   <details><summary>Durante a música (palco)</summary>
@@ -657,6 +658,20 @@ function baixarMusica(m) {
 const semAcento = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const combina = (texto, q) => q.split(' ').every(p => texto.includes(p));
 console.assert(semAcento('Forró, CORAÇÃO!') === 'forro coracao' && combina(semAcento('Marcha, Soldado'), semAcento('soldado marcha.')), 'busca');
+// busca por trecho da letra: todas as palavras numa linha (ou em duas seguidas, para quem lembra a virada do verso)
+const versosDe = m => (m.demo ? m.demo.map(d => d[0]) : (m.letra || []).map(l => l.texto)).filter(Boolean);
+function trechoDaLetra(m, q) {
+  if (q.length < 3) return null; // poucas letras achariam quase toda música
+  const L = versosDe(m);
+  const uma = L.find(l => combina(semAcento(l), q)); // primeiro numa linha só, que é o trecho mais preciso
+  if (uma) return uma;
+  const i = L.findIndex((l, j) => L[j + 1] && combina(semAcento(`${l} ${L[j + 1]}`), q));
+  return i < 0 ? null : `${L[i]} / ${L[i + 1]}`;
+}
+console.assert(trechoDaLetra({ letra: [{ texto: 'Vamos todos' }, { texto: 'cirandar já' }] }, 'todos cirand') === 'Vamos todos / cirandar já'
+  && trechoDaLetra({ letra: [{ texto: 'Ciranda' }, { texto: 'Vamos todos cirandar' }] }, 'vamos todos') === 'Vamos todos cirandar'
+  && trechoDaLetra({ letra: [{ texto: 'Olá' }] }, 'ol') === null, 'trechoDaLetra');
+let trechos = new Map(); // música → linha da letra onde a busca achou
 
 // ---------- Janelas ----------
 document.addEventListener('click', e => {
@@ -1079,7 +1094,7 @@ function linhaMusica(m, i) {
     <button class="principal" data-cantar="${c}" aria-label="Cantar ${esc(m.titulo)}">
       <span class="disco">${ic('play')}</span>
       <span class="textos"><b>${esc(m.titulo)}${nova(m) ? '<span class="etiqueta">nova</span>' : ''}</b>
-        <small>${esc(m.artista)}${cat === TOP ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small></span>
+        <small>${esc(m.artista)}${cat === TOP ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small>${trechos.has(m.codigo) ? `<small class="trecho">“${esc(trechos.get(m.codigo))}”</small>` : ''}</span>
     </button>
     <button class="mini" data-fav="${c}" aria-pressed="${fav}" title="${fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'}" aria-label="Favorita">${ic('heart')}</button>
     <button class="mini" data-fila="${c}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic('plus')}</button>
@@ -1096,10 +1111,11 @@ function vazio(qBruto) {
 function render() {
   renderHist(); // depende do catálogo (botão "cantar de novo")
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
+  trechos = new Map();
   $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
   let achadas = catalogo
     .filter(m => cat === 'Todas' || (cat === TOP ? vezes[m.codigo] : cat === NOVAS ? nova(m) : cat === FAV ? favs.has(m.codigo) : m.categoria === cat))
-    .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q))
+    .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
   if (cat === TOP) achadas = achadas.sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 30);
   $('#lista').innerHTML = achadas.length ? achadas.map(linhaMusica).join('') : `<li class="vazio">${vazio(qBruto)}</li>`;
