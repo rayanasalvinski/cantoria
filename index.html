@@ -231,7 +231,7 @@
   #duelo span { padding:6px 14px; border-radius:999px; background:rgba(246,239,227,.1); font-weight:700; font-variant-numeric:tabular-nums; transition:background .2s, color .2s; }
   #duelo span.vez { background:var(--mostarda); color:var(--escuro); }
   #duelo span#ladoB.vez { background:var(--coral); color:#2a0d06; }
-  #batalhaBtn { margin-top:12px; }
+  .dupla-botoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .linha.prox { font-size:clamp(1.2rem,3.4vw,2.5rem); color:rgba(246,239,227,.36); }
   .linha.espera { font-size:clamp(1.4rem,4vw,2.6rem); color:var(--apagado); }
   .dock { display:grid; gap:16px; width:100%; max-width:720px; margin:0 auto; padding:0 20px calc(20px + env(safe-area-inset-bottom)); }
@@ -473,10 +473,11 @@
   <h3 id="dlgCantorTitulo">Quem vai cantar?</h3>
   <p class="dica" id="dlgCantorMusica"></p>
   <input id="nomeCantor" placeholder="Nome de quem vai cantar" autocomplete="off" aria-label="Nome de quem vai cantar">
-  <button type="button" class="botao" id="batalhaBtn">Batalha com outra pessoa</button>
+  <div class="dupla-botoes"><button type="button" class="botao" id="batalhaBtn">Batalha com outra pessoa</button>
+  <button type="button" class="botao" id="duplaBtn">Cantar em dupla</button></div>
   <div id="batalha" hidden>
-    <p class="dica">Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.</p>
-    <input id="nomeCantor2" placeholder="Nome de quem vai disputar" autocomplete="off" aria-label="Nome de quem vai disputar">
+    <p class="dica" id="batalhaDica">Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.</p>
+    <input id="nomeCantor2" placeholder="Nome de quem vai disputar" autocomplete="off" aria-label="Nome da segunda pessoa">
   </div>
   <div class="recentes" id="recentes"></div>
   <div class="botoes">
@@ -533,6 +534,7 @@
     <p>A nota junta a <b>afinação</b> (se a voz bate com a melodia) e a <b>presença</b> (se cantou a letra toda). Para a afinação ficar exata nas suas músicas, use <b>Gravar a melodia cantando</b> no ⋯ da música.</p></details>
   <details><summary>Batalha e modo festa</summary>
     <ul><li><b>Batalha:</b> ao escolher quem canta, toque em <b>Batalha com outra pessoa</b>. Cada um canta uma linha e ganha quem tirar mais.</li>
+      <li><b>Dupla:</b> toque em <b>Cantar em dupla</b> para duas pessoas cantarem juntas a música inteira. A nota é a mesma para as duas e entra no ranking de cada uma.</li>
       <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
@@ -738,7 +740,8 @@ $('#dlgMarcar').addEventListener('close', () => {
 // ---------- Quem vai cantar ----------
 let pendente = null;
 const nomesRecentes = () => [...new Set([...fila, ...historico].flatMap(x => [x.cantor, x.cantor2]).map(n => (n || '').trim()).filter(Boolean))].slice(0, 8);
-const quem = it => it.cantor2 ? `${it.cantor} × ${it.cantor2}` : (it.cantor || 'sem nome');
+const quem = it => it.cantor2 ? `${it.cantor}${it.dupla ? ' e ' : ' × '}${it.cantor2}` : (it.cantor || 'sem nome');
+const ehBatalha = it => !!it.cantor2 && !it.dupla; // dupla: dois microfones na mesma linha, uma nota só para os dois
 let campoNome = '#nomeCantor';
 function pedirCantor(m, acao) {
   pendente = { m, acao };
@@ -746,22 +749,31 @@ function pedirCantor(m, acao) {
   $('#nomeCantor').value = ultimoCantor;
   $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${avatar(n)}${esc(n)}</button>`).join('');
   $('#btnCantor').textContent = acao === 'cantar' ? 'Cantar agora' : 'Pôr na fila';
-  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = !!m.playlist; campoNome = '#nomeCantor';
+  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = $('#duplaBtn').hidden = !!m.playlist; modoDupla = false; campoNome = '#nomeCantor';
   $('#dlgCantor').showModal(); $('#nomeCantor').select();
 }
-$('#batalhaBtn').onclick = () => { $('#batalha').hidden = false; $('#batalhaBtn').hidden = true; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus(); };
+let modoDupla = false;
+function abrirSegundoNome(dupla) {
+  modoDupla = dupla;
+  $('#batalhaDica').textContent = dupla ? 'Em dupla, as duas pessoas cantam a música inteira juntas e dividem a mesma nota.'
+    : 'Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.';
+  $('#nomeCantor2').placeholder = dupla ? 'Nome de quem canta junto' : 'Nome de quem vai disputar';
+  $('#batalha').hidden = false; $('#batalhaBtn').hidden = $('#duplaBtn').hidden = true; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus();
+}
+$('#batalhaBtn').onclick = () => abrirSegundoNome(false);
+$('#duplaBtn').onclick = () => abrirSegundoNome(true);
 $('#nomeCantor').onfocus = () => campoNome = '#nomeCantor';
 $('#nomeCantor2').onfocus = () => campoNome = '#nomeCantor2';
 function confirmarCantor() {
   const cantor = $('#nomeCantor').value.trim(), cantor2 = $('#batalha').hidden ? '' : $('#nomeCantor2').value.trim(), { m, acao } = pendente;
   if (!$('#batalha').hidden) {
-    if (!cantor || !cantor2) return avisar('Escreva o nome das duas pessoas da batalha.', true);
-    if (!m.demo && !m.letra?.length) return avisar('A batalha alterna as linhas da letra, e esta música ainda não tem. Use Marcar a letra tocando no ⋯.', true);
+    if (!cantor || !cantor2) return avisar(`Escreva o nome das duas pessoas da ${modoDupla ? 'dupla' : 'batalha'}.`, true);
+    if (!modoDupla && !m.demo && !m.letra?.length) return avisar('A batalha alterna as linhas da letra, e esta música ainda não tem. Use Marcar a letra tocando no ⋯.', true);
   }
   ultimoCantor = cantor; gravar('ultimoCantor', cantor);
   $('#dlgCantor').close();
   if (m.playlist) { m.playlist.forEach(mm => fila.push({ m: mm, cantor })); renderFila(); return avisar(`${m.playlist.length} músicas de ${m.titulo} entraram na fila`); }
-  const item = cantor2 ? { m, cantor, cantor2 } : { m, cantor };
+  const item = cantor2 ? { m, cantor, cantor2, ...(modoDupla && { dupla: true }) } : { m, cantor };
   if (acao === 'cantar') { fila.unshift(item); tocarFila(); }
   else { fila.push(item); renderFila(); avisar(`${m.titulo} entrou na fila`); }
 }
@@ -973,7 +985,7 @@ function renderHist() {
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
   $('#listaHist').innerHTML = historico.length ? historico.map((h, i) => `
     <li class="item"><span class="pos" title="Nota">${h.nota ?? '–'}</span>
-      <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}, ${quando(h.quando)}${h.publico ? `, público ${String(h.publico).replace('.', ',')} ★` : ''}</small></span>
+      <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}${h.dupla ? ` em dupla com ${esc(h.dupla)}` : ''}, ${quando(h.quando)}${h.publico ? `, público ${String(h.publico).replace('.', ',')} ★` : ''}</small></span>
       ${catalogo.some(m => m.codigo === h.codigo) ? `<button class="mini" data-denovo="${i}" title="Cantar de novo" aria-label="Cantar ${esc(h.titulo)} de novo">${ic('play')}</button>` : ''}</li>`).join('')
     : '<li class="vazio">Nenhuma música cantada até o fim ainda. Quando uma terminar, ela aparece aqui com a nota.</li>';
   $('#limparHist').hidden = !historico.length;
@@ -1633,8 +1645,8 @@ async function tocarFila() {
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#player').hidden = true;
   $('#pTitulo').textContent = item.m.titulo;
-  $('#pQuem').textContent = item.cantor2 ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor || 'você'}`;
-  $('#duelo').hidden = !item.cantor2; $('#letra').classList.remove('vez-b');
+  $('#pQuem').textContent = ehBatalha(item) ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor2 ? quem(item) : item.cantor || 'você'}`;
+  $('#duelo').hidden = !ehBatalha(item); $('#letra').classList.remove('vez-b');
   vezes[item.m.codigo] = (vezes[item.m.codigo] || 0) + 1; gravar('vezes', vezes);
   render();
   pausado = false; botaoPausa();
@@ -1680,7 +1692,7 @@ async function tocarFila() {
       } else if (f) { p.tons++; p.acerto += acerto(centsDoSemitom(f), 15, 50); } // sem melodia: só vê se a voz está em cima de uma nota
     }
     if (e && n % 6 === 0) $('#ensaioPalco').textContent = `Ensaio, ${e.vezes}ª vez. ` + dicaAfinacao(f, t, tocador);
-    if (item.cantor2 && n++ % 15 === 0) { // placar da batalha, atualizado 4 vezes por segundo
+    if (ehBatalha(item) && n++ % 15 === 0) { // placar da batalha, atualizado 4 vezes por segundo
       const vez = dono[Math.max(0, i)] === 1 ? 1 : 0;
       $('#letra').classList.toggle('vez-b', vez === 1);
       [item.cantor, item.cantor2].forEach((nome, lado) => {
@@ -1760,19 +1772,21 @@ function terminar() {
     return fila.length ? tocarFila() : fecharPalco();
   }
   if (atual.ensaiou) { atual = null; avisar('Fim do ensaio. Ensaio não entra no ranking.'); return fila.length ? tocarFila() : fecharPalco(); }
-  if (item.cantor2) return fimBatalha(item, tocador, placar, atual.dono);
+  if (ehBatalha(item)) return fimBatalha(item, tocador, placar, atual.dono);
   const { nota, afinacao, presenca } = calcNota(placar);
   const antesMedalha = historico.slice();
-  historico.unshift({ codigo: item.m.codigo, titulo: item.m.titulo, cantor: item.cantor, nota, quando: Date.now() });
+  const agora = Date.now(), base = { codigo: item.m.codigo, titulo: item.m.titulo, nota, quando: agora };
+  if (item.dupla) historico.unshift({ ...base, cantor: item.cantor2, dupla: item.cantor }, { ...base, cantor: item.cantor, dupla: item.cantor2 }); // a mesma nota para os dois
+  else historico.unshift({ ...base, cantor: item.cantor });
   historico.length = Math.min(historico.length, 300); // shortcut: guarda só as 300 últimas; aumentar se a família quiser mais
   salvarHist();
-  avisarMedalhas(item.cantor, antesMedalha);
-  $('#notaCantor').textContent = item.cantor || '';
-  $('#notaFoto').innerHTML = item.cantor ? avatar(item.cantor) : '';
+  avisarMedalhas(item.cantor, antesMedalha); if (item.dupla) avisarMedalhas(item.cantor2, antesMedalha);
+  $('#notaCantor').textContent = item.dupla ? quem(item) : item.cantor || '';
+  $('#notaFoto').innerHTML = item.dupla ? avatar(item.cantor) + avatar(item.cantor2) : item.cantor ? avatar(item.cantor) : '';
   if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
   const dica = nota == null || nota >= 75 ? '' : presenca < 50 ? '\nDica: cante mais alto.' : afinacao < 50 ? '\nDica: afine mais a voz.' : '\nDica: solte mais a voz.';
   $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}${dica}`;
-  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.cantor || 'você' });
+  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.dupla ? quem(item) : item.cantor || 'você' });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   const entrada = historico[0], podeBonus = !!(item.desafio && item.cantor && nota != null);
@@ -1781,7 +1795,7 @@ function terminar() {
     $('#cumpriu').textContent = `${item.cantor} cumpriu o desafio: +${BONUS_DESAFIO} pontos`;
     $('#cumpriu').onclick = () => { entrada.extra = BONUS_DESAFIO; salvarHist(); renderFesta(); $('#cumpriu').hidden = true; avisar(`+${BONUS_DESAFIO} pontos para ${item.cantor}!`); };
   }
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[0]]) || podeBonus ? 15000 : 6000);
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, item.dupla ? historico.slice(0, 2) : [historico[0]]) || podeBonus ? 15000 : 6000);
   atual = null; enviarEstado();
 }
 // nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
@@ -2070,7 +2084,7 @@ function mostrarReacao(emoji) {
 let votacao = null;
 function abrirVotacao(item, entradas) {
   if (!canalTV || !celulares || item.gravar) return false;
-  const batalha = !!item.cantor2;
+  const batalha = ehBatalha(item);
   votacao = { id: crypto.randomUUID(), batalha, nomes: batalha ? [item.cantor, item.cantor2] : [quem(item)], votos: new Map(), entradas };
   enviar(canalTV, 'votacao', { id: votacao.id, titulo: item.m.titulo, nomes: votacao.nomes, batalha });
   $('#notaPublico').hidden = false; $('#notaPublico').textContent = 'Público: votem pelo celular!';
