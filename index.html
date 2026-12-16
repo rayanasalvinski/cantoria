@@ -108,6 +108,9 @@
     background:conic-gradient(from 135deg at 50% 0, #E8574A 90deg, transparent 0) 0 0/36px 26px repeat-x,
                conic-gradient(from 135deg at 50% 0, #F2B33D 90deg, transparent 0) 18px 0/36px 22px repeat-x;
     -webkit-mask:linear-gradient(#000 0 0); }
+  .troca { display:flex; align-items:flex-start; gap:12px; margin:4px 0 14px; font-weight:400; cursor:pointer; }
+  .troca input { flex:none; width:24px; height:24px; min-height:0; margin:2px 0 0; accent-color:var(--mostarda); }
+  .troca b { display:block; } .troca small { color:var(--apagado); }
   /* aba Músicas */
   #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
   .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
@@ -442,6 +445,7 @@
       <ol class="lista" id="placarNoite"></ol>
     </div>
     <h2>Fila</h2>
+    <label class="troca"><input type="checkbox" id="filaJusta"> <span><b>Fila justa</b><small>Intercala as pessoas, para ninguém cantar várias seguidas enquanto os outros esperam.</small></span></label>
     <ol class="lista" id="listaFila"></ol>
     <p class="rodape-lista linha-botoes"><button class="botao forte" id="comecar"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button><button class="botao" id="salvarPlaylist">Salvar a fila como playlist</button></p>
     <h2>Playlists</h2>
@@ -646,7 +650,7 @@
   <details><summary>Cantar uma música</summary>
     <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre. Na aba <b>Músicas</b> do menu, a lista fica separada por A–Z, artistas, gêneros, mais cantadas, novas e favoritas.</p></details>
   <details><summary>Fila de cantores</summary>
-    <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Dá para salvar a fila como <b>playlist</b>.</p></details>
+    <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Com a <b>Fila justa</b> ligada, o app intercala as pessoas: quem já tem música na fila espera os outros terem a sua vez. Dá para salvar a fila como <b>playlist</b>.</p></details>
   <details><summary>Durante a música (palco)</summary>
     <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo.</li>
       <li><b>Tom − e +</b> deixam a música mais grave ou mais aguda. O app lembra o tom de cada música.</li>
@@ -897,10 +901,10 @@ function confirmarCantor() {
   }
   ultimoCantor = cantor; gravar('ultimoCantor', cantor);
   $('#dlgCantor').close();
-  if (m.playlist) { m.playlist.forEach(mm => fila.push({ m: mm, cantor })); renderFila(); return avisar(`${m.playlist.length} músicas de ${m.titulo} entraram na fila`); }
+  if (m.playlist) { m.playlist.forEach(mm => entrarNaFila({ m: mm, cantor })); renderFila(); return avisar(`${m.playlist.length} músicas de ${m.titulo} entraram na fila`); }
   const item = cantor2 ? { m, cantor, cantor2, ...(modoDupla && { dupla: true }) } : { m, cantor };
   if (acao === 'cantar') { fila.unshift(item); tocarFila(); }
-  else { fila.push(item); renderFila(); avisar(`${m.titulo} entrou na fila`); }
+  else { entrarNaFila(item); renderFila(); const pos = fila.indexOf(item) + 1; avisar(`${m.titulo} entrou na fila${pos < fila.length ? `, em ${pos}º lugar (fila justa)` : ''}`); }
 }
 $('#formCantor').onsubmit = e => { e.preventDefault(); confirmarCantor(); };
 $('#recentes').onclick = e => { // toque no nome: preenche; fora da batalha já começa
@@ -1413,6 +1417,22 @@ $('#salvarPlaylist').onclick = () => {
   salvarPlaylists(); avisar(`Playlist ${nome} salva com ${codigos.length} música${codigos.length === 1 ? '' : 's'}`);
 };
 
+// fila justa: cada pedido entra no fim da "rodada" da pessoa (1ª música de cada um, depois a 2ª de cada um…)
+const pessoaDe = it => semAcento([it.cantor, it.cantor2].filter(Boolean).sort().join(' e '));
+function posicaoJusta(lista, item, cantandoAgora) {
+  const todos = [cantandoAgora, ...lista].filter(Boolean), conta = new Map(), rodadas = todos.map(f => { const k = pessoaDe(f), r = conta.get(k) || 0; conta.set(k, r + 1); return r; });
+  const minha = conta.get(pessoaDe(item)) || 0, ultimo = rodadas.findLastIndex(r => r <= minha);
+  return Math.max(0, ultimo + 1 - (cantandoAgora ? 1 : 0));
+}
+console.assert((() => { const f = [{ cantor: 'Ana' }, { cantor: 'Ana' }, { cantor: 'Ana' }];
+  f.splice(posicaoJusta(f, { cantor: 'Beto' }), 0, { cantor: 'Beto' }); f.splice(posicaoJusta(f, { cantor: 'beto' }), 0, { cantor: 'beto' });
+  const ok1 = f.map(x => x.cantor[0].toUpperCase()).join('') === 'ABABA';
+  return ok1 && posicaoJusta([{ cantor: 'Beto' }], { cantor: 'Ana' }, { cantor: 'Ana' }) === 1; })(), 'fila justa');
+function entrarNaFila(item) {
+  if (ler('filaJusta', true)) fila.splice(posicaoJusta(fila, item, atual?.item), 0, item); else fila.push(item);
+}
+$('#filaJusta').checked = ler('filaJusta', true);
+$('#filaJusta').onchange = e => { gravar('filaJusta', e.target.checked); avisar(e.target.checked ? 'Fila justa ligada: os próximos pedidos vão intercalar as pessoas.' : 'Fila justa desligada: cada pedido vai para o fim.'); };
 function renderFila() {
   const p = fila[0];
   $('#nFila').textContent = fila.length; $('#nFila').hidden = !fila.length;
@@ -2378,7 +2398,7 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   } else if (p.tipo === 'fila') {
     const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return;
     const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
-    if (p.agora) { fila.unshift(item); tocarFila(); } else { fila.push(item); renderFila(); }
+    if (p.agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
     avisar(`${cantor || 'Alguém'} ${p.agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
   } else if (p.tipo === 'pausa') $('#pausa').onclick();
   else if (p.tipo === 'proxima') $('#proxima').onclick();
