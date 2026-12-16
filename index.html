@@ -364,6 +364,7 @@
       <button class="botao forte" id="salvarBackup">Salvar backup</button>
       <button class="botao" id="restaurarBtn">Restaurar backup</button>
     </div>
+    <p class="dica" id="backupAuto"></p>
     <input type="file" id="arquivoBackup" hidden>
   </section>
 </main>
@@ -1173,7 +1174,7 @@ $('#importarLote').onclick = async () => {
 
 // ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
 const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos', 'playlists'];
-async function salvarBackup() {
+async function montarBackup() {
   const musicas = await loja('readonly', s => s.getAll()), partes = [];
   let pos = 0;
   const lista = musicas.map(({ audio, ...resto }) => {
@@ -1184,8 +1185,78 @@ async function salvarBackup() {
   const dados = Object.fromEntries(CHAVES.map(k => [k, ler(k, null)]));
   const cab = new TextEncoder().encode(JSON.stringify({ app: 'cantoria', versao: 1, criado: Date.now(), dados, musicas: lista }));
   const tam = new Uint8Array(4); new DataView(tam.buffer).setUint32(0, cab.length);
-  baixar(new Blob([new TextEncoder().encode('CNT1'), tam, cab, ...partes]), `cantoria-backup-${new Date().toISOString().slice(0, 10)}.cantoria`);
-  avisar(`Backup salvo com ${musicas.length} música${musicas.length === 1 ? '' : 's'} sua${musicas.length === 1 ? '' : 's'}.`);
+  return { blob: new Blob([new TextEncoder().encode('CNT1'), tam, cab, ...partes]), n: musicas.length };
+}
+const txtMusicas = n => `${n} música${n === 1 ? '' : 's'} sua${n === 1 ? '' : 's'}`;
+async function salvarBackup() {
+  const { blob, n } = await montarBackup();
+  baixar(blob, `cantoria-backup-${new Date().toISOString().slice(0, 10)}.cantoria`);
+  gravar('ultimoBackup', Date.now()); renderBackup();
+  avisar(`Backup salvo com ${txtMusicas(n)}.`);
+}
+// ---------- Backup automático: pasta escolhida uma vez (Chrome/Edge no computador); nos outros navegadores, lembrete a cada 7 dias ----------
+const podePasta = () => 'showDirectoryPicker' in window;
+const dia = t => new Date(t).toLocaleDateString('sv'); // AAAA-MM-DD no fuso do aparelho
+function cfg(modo, fn) { // banco separado e pequeno só para guardar a pasta escolhida (o navegador não deixa guardá-la no localStorage)
+  return new Promise((ok, erro) => {
+    const r = indexedDB.open('cantoria-config', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => erro(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('kv', modo), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = () => erro(t.error); };
+  });
+}
+const pastaBackup = () => podePasta() ? cfg('readonly', s => s.get('pasta')).catch(() => null) : Promise.resolve(null);
+async function salvarNaPasta(pasta) {
+  const { blob, n } = await montarBackup();
+  const w = await (await pasta.getFileHandle('cantoria-backup.cantoria', { create: true })).createWritable();
+  await w.write(blob); await w.close(); // o navegador só troca o arquivo antigo quando termina de escrever
+  gravar('ultimoBackup', Date.now()); renderBackup();
+  return n;
+}
+async function ligarBackupAuto() {
+  let pasta;
+  try { pasta = await showDirectoryPicker({ id: 'cantoria-backup', mode: 'readwrite' }); } catch { return; } // cancelou
+  try {
+    await cfg('readwrite', s => s.put(pasta, 'pasta'));
+    const n = await salvarNaPasta(pasta);
+    avisar(`Backup automático ligado. Salvo em "${pasta.name}" com ${txtMusicas(n)}.`);
+  } catch { avisar('Não consegui salvar nessa pasta. Escolha outra.', true); }
+}
+async function renderBackup() {
+  const pasta = await pastaBackup(), ultimo = ler('ultimoBackup', 0);
+  const quandoFoi = ultimo ? ` Último backup: ${quando(ultimo)}.` : ' Ainda não houve backup.';
+  $('#backupAuto').innerHTML = pasta
+    ? `Backup automático ligado na pasta "${esc(pasta.name)}": o app salva sozinho uma vez por dia.${quandoFoi} <button class="botao" id="desligarBackupAuto">Desligar</button>`
+    : podePasta()
+      ? `Escolha uma pasta (por exemplo, do Google Drive ou do iCloud) e o app salva o backup nela sozinho, uma vez por dia.${quandoFoi} <button class="botao" id="ligarBackupAuto">Ligar backup automático</button>`
+      : `Neste navegador o backup não pode ser salvo sozinho. O app lembra você quando passar 7 dias sem backup.${quandoFoi}`;
+}
+$('#backupAuto').onclick = async e => {
+  if (e.target.id === 'ligarBackupAuto') ligarBackupAuto();
+  if (e.target.id === 'desligarBackupAuto') { await cfg('readwrite', s => s.delete('pasta')); renderBackup(); avisar('Backup automático desligado'); }
+};
+async function backupAutomatico() { // roda ao abrir o app
+  renderBackup();
+  const pasta = await pastaBackup(), ultimo = ler('ultimoBackup', 0);
+  if (pasta) {
+    if (ultimo && dia(ultimo) === dia(Date.now())) return; // já salvou hoje
+    const salvar = () => salvarNaPasta(pasta).catch(() => avisar('Não consegui fazer o backup automático. Confira a pasta em + Música.', true));
+    if (await pasta.queryPermission({ mode: 'readwrite' }) === 'granted') return salvar();
+    // o navegador pede um toque antes de liberar a pasta de novo
+    return folha('Fazer o backup de hoje?', [
+      { rotulo: 'Sim, salvar na pasta', icone: 'download', fn: async () => { if (await pasta.requestPermission({ mode: 'readwrite' }) === 'granted') salvar().then(n => n != null && avisar('Backup de hoje salvo')); } },
+      { rotulo: 'Agora não', icone: 'close', fn: () => {} },
+    ]);
+  }
+  // sem pasta: lembra a cada 7 dias, no máximo uma vez por dia, e só se há algo a perder
+  const temDados = historico.length || (await loja('readonly', s => s.count()).catch(() => 0));
+  if (!temDados || Date.now() - ultimo < 7 * 864e5 || ler('lembreteBackup', '') === dia(Date.now())) return;
+  gravar('lembreteBackup', dia(Date.now()));
+  folha(ultimo ? 'Faz mais de 7 dias que você não salva um backup' : 'Você ainda não salvou nenhum backup', [
+    { rotulo: 'Salvar backup agora', icone: 'download', fn: () => salvarBackup().catch(() => avisar('Não consegui salvar o backup.', true)) },
+    ...(podePasta() ? [{ rotulo: 'Ligar backup automático numa pasta', icone: 'download', fn: ligarBackupAuto }] : []),
+    { rotulo: 'Depois', icone: 'close', fn: () => {} },
+  ]);
 }
 // junta os dados do backup (b) com os do aparelho (a); mapa troca o número das músicas que mudaram de número
 function juntarDados(a, b, mapa) {
@@ -1934,6 +2005,7 @@ const codigoUrl = new URLSearchParams(location.search).get('controle');
 if (codigoUrl) entrarControle(codigoUrl);
 
 carregar(); renderFila(); renderPedidos();
+setTimeout(backupAutomatico, 1500); // depois de o app abrir, para não atrasar a primeira tela
 </script>
 </body>
 </html>
