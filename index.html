@@ -153,6 +153,17 @@
   #ctlAgora b { display:block; font-size:1.25rem; }
   .ctl-botoes { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:0 0 6px; }
   .ctl-botoes .botao { padding:0 6px; }
+  .palco-centro { position:relative; z-index:1; } /* a letra fica na frente das reações */
+  .reacao { position:absolute; bottom:120px; z-index:0; opacity:.85; font-size:3.2rem; pointer-events:none; animation:flutua 2.6s ease-out forwards; }
+  @keyframes flutua { 0% { transform:translateY(0) scale(.6); opacity:0; } 12% { transform:translateY(-30px) scale(1.15); opacity:1; } 100% { transform:translateY(-62vh) scale(1); opacity:0; } }
+  #notaPublico { margin:8px 0 0; font-weight:700; color:var(--mostarda); }
+  .ctl-reacoes { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:4px 0 14px; }
+  .ctl-reacoes button { min-height:54px; border:0; border-radius:16px; background:var(--sup); font-size:1.7rem; }
+  .ctl-reacoes button:active { transform:scale(.9); }
+  #ctlVoto { margin:14px 0; padding:16px; border-radius:18px; background:var(--mostarda); color:var(--escuro); }
+  #ctlVoto h2 { margin:0 0 4px; font-size:1.3rem; }
+  .estrelas { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .estrelas button { flex:1; min-width:52px; min-height:52px; border:0; border-radius:14px; background:rgba(29,22,6,.12); color:var(--escuro); font-size:1.4rem; font-weight:800; }
   .botoes { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
   .botoes .botao:not(.forte) { background:var(--fundo); }
   .acao { display:flex; align-items:center; gap:14px; width:100%; min-height:56px; padding:0 14px; border:0; border-radius:16px; background:none; font-weight:700; text-align:left; }
@@ -396,6 +407,7 @@
     <input type="file" id="fotoArquivo" accept="image/*" hidden>
     <div id="notaNum"></div>
     <p id="notaDetalhe"></p>
+    <p id="notaPublico" hidden></p>
     <p id="notaMsg"></p>
     <p id="notaProx"></p>
     <div class="linha-botoes" id="notaGravacao" hidden>
@@ -465,7 +477,9 @@
   <header class="topo"><p class="marca"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Controle <span id="ctlCod"></span></p>
     <button class="botao" id="ctlSair">Sair</button></header>
   <p class="dica" id="ctlStatus" aria-live="polite">Conectando…</p>
+  <div id="ctlVoto" hidden></div>
   <div id="ctlAgora"></div>
+  <div class="ctl-reacoes" id="ctlReacoes" hidden></div>
   <div class="ctl-botoes">
     <button class="botao forte" id="ctlPausa" aria-label="Pausar"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
     <button class="botao" id="ctlProxima" aria-label="Próxima"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
@@ -774,7 +788,7 @@ function renderHist() {
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
   $('#listaHist').innerHTML = historico.length ? historico.map((h, i) => `
     <li class="item"><span class="pos" title="Nota">${h.nota ?? '–'}</span>
-      <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}, ${quando(h.quando)}</small></span>
+      <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}, ${quando(h.quando)}${h.publico ? `, público ${String(h.publico).replace('.', ',')} ★` : ''}</small></span>
       ${catalogo.some(m => m.codigo === h.codigo) ? `<button class="mini" data-denovo="${i}" title="Cantar de novo" aria-label="Cantar ${esc(h.titulo)} de novo">${ic('play')}</button>` : ''}</li>`).join('')
     : '<li class="vazio">Nenhuma música cantada até o fim ainda. Quando uma terminar, ela aparece aqui com a nota.</li>';
   $('#limparHist').hidden = !historico.length;
@@ -1316,6 +1330,7 @@ async function contagem(sessao) {
   return sessao === sessaoPalco;
 }
 async function tocarFila() {
+  fecharVotacao();
   clearTimeout(timerNota);
   const sessao = ++sessaoPalco;
   const saida = await cadeia();
@@ -1442,7 +1457,7 @@ function terminar() {
   $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piada(PIADAS, nota, { n: item.cantor || 'você' });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 6000);
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[0]]) ? 15000 : 6000);
   atual = null; enviarEstado();
 }
 // nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
@@ -1472,7 +1487,7 @@ function fimBatalha(item, tocador, placar, dono) {
   $('#notaMsg').textContent = semNota ? 'Ligue o microfone para receber nota.' : piada(PIADAS_BATALHA, Math.abs(na - nb), { v, p });
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
-  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), 8000);
+  timerNota = setTimeout(() => fila.length ? tocarFila() : fecharPalco(), abrirVotacao(item, [historico[1], historico[0]]) ? 15000 : 8000);
   atual = null; enviarEstado();
 }
 // ---------- Gravar a apresentação (música, já no tom escolhido, + voz, num arquivo de áudio) ----------
@@ -1519,6 +1534,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 ] : [];
 
 function fecharPalco() {
+  fecharVotacao();
   sessaoPalco++; clearTimeout(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
@@ -1630,6 +1646,8 @@ const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor
   fila: fila.map(f => ({ titulo: f.m.titulo, cantor: quem(f) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
 function enviarEstado() { if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
 function comandoRemoto(p) { // tudo que chega do celular é conferido antes de mexer em algo
+  if (p?.tipo === 'reacao') return mostrarReacao(p.emoji); // reação tem limite próprio: não atrapalha pausar e pular
+  if (p?.tipo === 'voto') return receberVoto(p);
   const agora = Date.now(); comandos = comandos.filter(t => agora - t < 1000);
   if (comandos.length >= 10 || !p || typeof p !== 'object') return; comandos.push(agora);
   if (p.tipo === 'pedirEstado') {
@@ -1649,8 +1667,63 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   enviarEstado();
 }
 
+const REACOES = ['👏', '😂', '❤️', '🔥', '🎤'];
+let reacoesRecentes = [];
+function mostrarReacao(emoji) {
+  if (!REACOES.includes(emoji) || $('#palco').hidden) return;
+  const agora = Date.now(); reacoesRecentes = reacoesRecentes.filter(t => agora - t < 1000);
+  if (reacoesRecentes.length >= 15) return; reacoesRecentes.push(agora);
+  const el = document.createElement('span');
+  el.className = 'reacao'; el.textContent = emoji; el.style.left = `${8 + Math.random() * 84}%`;
+  $('#palco').append(el); setTimeout(() => el.remove(), 2700);
+}
+// votação do público: abre no fim da música se há celular conectado; um voto por celular
+let votacao = null;
+function abrirVotacao(item, entradas) {
+  if (!canalTV || !celulares || item.gravar) return false;
+  const batalha = !!item.cantor2;
+  votacao = { id: crypto.randomUUID(), batalha, nomes: batalha ? [item.cantor, item.cantor2] : [quem(item)], votos: new Map(), entradas };
+  enviar(canalTV, 'votacao', { id: votacao.id, titulo: item.m.titulo, nomes: votacao.nomes, batalha });
+  $('#notaPublico').hidden = false; $('#notaPublico').textContent = 'Público: votem pelo celular!';
+  return true;
+}
+function receberVoto(p) {
+  if (!votacao || p.id !== votacao.id) return;
+  const quemVotou = String(p.quem ?? '').slice(0, 40), v = Math.trunc(+p.valor);
+  if (!quemVotou || (votacao.batalha ? ![0, 1].includes(v) : !(v >= 1 && v <= 5))) return;
+  votacao.votos.set(quemVotou, v); // votar de novo troca o voto
+  const votos = [...votacao.votos.values()], n = votos.length, txtN = `${n} voto${n > 1 ? 's' : ''}`;
+  if (votacao.batalha) {
+    const [a, b] = [0, 1].map(lado => votos.filter(x => x === lado).length);
+    $('#notaPublico').textContent = `Público: ${votacao.nomes[0]} ${a} × ${b} ${votacao.nomes[1]}`;
+  } else {
+    const media = Math.round(votos.reduce((s, x) => s + x, 0) / n * 10) / 10;
+    $('#notaPublico').textContent = `Público: ${'★'.repeat(Math.round(media))}${'☆'.repeat(5 - Math.round(media))} ${String(media).replace('.', ',')} (${txtN})`;
+    const h = votacao.entradas[0]; if (h) { h.publico = media; salvarHist(); }
+  }
+}
+function fecharVotacao() {
+  $('#notaPublico').hidden = true;
+  if (votacao) { enviar(canalTV, 'fimVotacao', { id: votacao.id }); votacao = null; }
+}
+
 // lado do celular
-let canalCel = null, estadoCel = null, catalogoCel = [], timerTV;
+let canalCel = null, estadoCel = null, catalogoCel = [], timerTV, votoCel = null;
+const meuId = crypto.randomUUID?.() ?? String(Math.random()).slice(2);
+$('#ctlReacoes').innerHTML = REACOES.map(e => `<button type="button" data-reacao="${e}" aria-label="Mandar ${e}">${e}</button>`).join('');
+$('#ctlReacoes').onclick = e => { const b = e.target.closest('[data-reacao]'); if (b) cmd({ tipo: 'reacao', emoji: b.dataset.reacao }); };
+function renderVoto() {
+  const v = votoCel; $('#ctlVoto').hidden = !v; if (!v) return;
+  const opcoes = v.batalha ? v.nomes.map((n, i) => `<button type="button" data-voto="${i}">${esc(String(n))}</button>`)
+    : [1, 2, 3, 4, 5].map(i => `<button type="button" data-voto="${i}" aria-label="${i} estrela${i > 1 ? 's' : ''}">${i}★</button>`);
+  $('#ctlVoto').innerHTML = `<h2>${v.batalha ? 'Quem cantou melhor?' : `Que nota você dá para ${esc(String(v.nomes[0]))}?`}</h2>
+    <small>${esc(String(v.titulo))}${v.escolhido != null ? '. Voto enviado! Toque de novo para trocar.' : ''}</small>
+    <div class="estrelas">${opcoes.join('')}</div>`;
+}
+$('#ctlVoto').onclick = e => {
+  const b = e.target.closest('[data-voto]'); if (!b || !votoCel) return;
+  votoCel.escolhido = +b.dataset.voto; cmd({ tipo: 'voto', id: votoCel.id, quem: meuId, valor: votoCel.escolhido }); renderVoto();
+};
 const cmd = p => enviar(canalCel, 'cmd', p);
 async function entrarControle(codigo) {
   codigo = String(codigo).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -1662,14 +1735,16 @@ async function entrarControle(codigo) {
     const c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'estado' }, ({ payload }) => { estadoCel = payload; clearTimeout(timerTV); renderControle(''); })
      .on('broadcast', { event: 'catalogo' }, ({ payload }) => { catalogoCel = Array.isArray(payload?.musicas) ? payload.musicas : []; clearTimeout(timerTV); renderControle(''); })
-     .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); });
+     .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); })
+     .on('broadcast', { event: 'votacao' }, ({ payload }) => { if (payload?.id && Array.isArray(payload.nomes)) { votoCel = { ...payload, escolhido: null }; renderVoto(); navigator.vibrate?.(80); } })
+     .on('broadcast', { event: 'fimVotacao' }, ({ payload }) => { if (votoCel?.id === payload?.id) { votoCel = null; renderVoto(); } });
     await assinar(c); canalCel = c;
     cmd({ tipo: 'pedirEstado' });
     timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira o código na tela da TV.`), 6000);
   } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); }
 }
 async function sairControle() {
-  clearTimeout(timerTV); const c = canalCel; canalCel = null;
+  clearTimeout(timerTV); const c = canalCel; canalCel = null; votoCel = null; renderVoto();
   $('#controle').hidden = true; document.body.style.overflow = '';
   history.replaceState(null, '', location.pathname);
   if (c) await supa.removeChannel(c);
@@ -1683,6 +1758,7 @@ function renderControle(status) {
   $('#ctlTomVal').textContent = e?.tocando ? `Tom ${e.tom > 0 ? '+' : ''}${+e.tom || 0}` : '';
   const filaCel = Array.isArray(e?.fila) ? e.fila : [];
   $('#ctlComecar').hidden = !!e?.tocando || !filaCel.length;
+  $('#ctlReacoes').hidden = !e?.tocando;
   $('#ctlFila').innerHTML = filaCel.length ? filaCel.map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(String(f.cantor))}</b><small>${esc(String(f.titulo))}</small></span></li>`).join('')
     : '<li class="vazio">A fila está vazia. Escolha uma música abaixo.</li>';
   const q = semAcento($('#ctlBusca').value);
