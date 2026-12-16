@@ -104,6 +104,8 @@
   body[data-tema=natal] .palco-card .botao.escuro { background:#FFF6EC; color:#8E1F24; }
   .tema-chip { display:inline-flex; align-items:center; gap:6px; margin-top:12px; min-height:40px; padding:0 16px; border:2px solid var(--linha); border-radius:999px; background:none; font-weight:700; }
   .tema-chip:hover { border-color:var(--apagado); }
+  .tema-chip[aria-pressed=true] { background:var(--menta); border-color:var(--menta); color:#0b2620; }
+  body.crianca .linha.atual { font-size:clamp(2.9rem,9.5vw,8rem); } body.crianca .linha.prox { font-size:clamp(1.4rem,4vw,2.6rem); }
   #bandeirinhas { position:sticky; top:68px; z-index:2; height:26px; margin-bottom:-26px; pointer-events:none;
     background:conic-gradient(from 135deg at 50% 0, #E8574A 90deg, transparent 0) 0 0/36px 26px repeat-x,
                conic-gradient(from 135deg at 50% 0, #F2B33D 90deg, transparent 0) 18px 0/36px 22px repeat-x;
@@ -313,8 +315,10 @@
   #player { max-width:100%; max-height:62vh; border-radius:18px; background:#000; }
   #letra { display:flex; flex-direction:column; gap:20px; max-width:1100px; }
   .linha { font-weight:800; line-height:1.04; letter-spacing:-.035em; text-wrap:balance; }
-  .linha.atual { font-size:clamp(2.3rem,7.2vw,6rem); color:transparent; background:linear-gradient(90deg, var(--mostarda) var(--p,0%), var(--creme) var(--p,0%)); -webkit-background-clip:text; background-clip:text; }
-  #letra.vez-b .linha.atual { background-image:linear-gradient(90deg, var(--coral) var(--p,0%), var(--creme) var(--p,0%)); }
+  .linha.atual { font-size:clamp(2.3rem,7.2vw,6rem); color:var(--creme); }
+  .pal { display:inline-block; color:transparent; background:linear-gradient(90deg, var(--mostarda) var(--q,0%), var(--creme) var(--q,0%)); -webkit-background-clip:text; background-clip:text; transition:transform .15s; }
+  .pal.viva { transform:translateY(-.06em) scale(1.05); }
+  #letra.vez-b .pal { background-image:linear-gradient(90deg, var(--coral) var(--q,0%), var(--creme) var(--q,0%)); }
   #palco[data-tam="1"] .linha.atual { font-size:clamp(2.9rem,9.5vw,8rem); }
   #palco[data-tam="1"] .linha.prox { font-size:clamp(1.6rem,4.6vw,3.4rem); }
   #palco[data-tam="2"] .linha.atual { font-size:clamp(3.6rem,12.5vw,11rem); }
@@ -354,6 +358,7 @@
   #notaFoto .avatar { width:96px; height:96px; margin-bottom:6px; font-size:2rem; }
   #notaCantor { margin:0; font-weight:700; font-size:1.3rem; }
   #notaNum { font-weight:800; font-size:clamp(7rem,26vw,14rem); line-height:.9; letter-spacing:-.06em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
+  #notaNum.estrelas { font-size:clamp(3.5rem,13vw,8rem); letter-spacing:.02em; }
   #notaDetalhe { margin:4px 0 0; color:var(--apagado); font-variant-numeric:tabular-nums; }
   #notaDetalhe { white-space:pre-line; }
   #notaMsg { margin:6px 0 0; font-size:1.35rem; font-weight:700; }
@@ -426,7 +431,7 @@
       <button class="atalho" id="atalhoTv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><b>Levar para a TV</b><small>Palco e tela de espera</small></button>
       <button class="atalho" id="atalhoGuia"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><b>Guia</b><small>Como usar cada parte</small></button>
     </div>
-    <button class="tema-chip" id="temaBtn"></button>
+    <div class="linha-botoes"><button class="tema-chip" id="temaBtn"></button><button class="tema-chip" id="criancaBtn"></button></div>
     <div id="maisCantadasBox" hidden><h2>Mais cantadas</h2><div class="capas" id="capas"></div></div>
     </div><div class="inicio-dir">
     <div class="campo-busca">
@@ -649,6 +654,7 @@
   <div id="ctlQR"></div>
   <p class="dica" id="ctlUrl"></p>
   <p class="dica" id="ctlConectados">Esperando um celular…</p>
+  <p><button class="botao forte" id="ctlConvidar">Convidar pelo WhatsApp</button></p>
   <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
 </div></dialog>
 <dialog id="dlgAjuda" aria-labelledby="ajudaTitulo"><div class="dentro">
@@ -669,18 +675,22 @@
   <details><summary>Durante a música (palco)</summary>
     <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo.</li>
       <li><b>Tom − e +</b> deixam a música mais grave ou mais aguda. O app lembra o tom de cada música.</li>
-      <li>No <b>⋯</b>: gravar a apresentação, ensaiar uma linha difícil (repete e mostra se a voz está acima ou abaixo), eco, letra maior, alto contraste, tela cheia e TV.</li></ul></details>
+      <li>No <b>⋯</b>: gravar a apresentação, ensaiar uma linha difícil (repete e mostra se a voz está acima ou abaixo), eco, <b>volume da música</b>, letra maior, alto contraste, tela cheia e TV.</li>
+      <li>A letra acende <b>palavra por palavra</b>: cante a palavra que está acendendo.</li></ul></details>
   <details><summary>A nota</summary>
     <p>A nota junta a <b>afinação</b> (se a voz bate com a melodia) e a <b>presença</b> (se cantou a letra toda). Para a afinação ficar exata nas suas músicas, use <b>Gravar a melodia cantando</b> no ⋯ da música.</p></details>
   <details><summary>Batalha e modo festa</summary>
     <ul><li><b>Batalha:</b> ao escolher quem canta, toque em <b>Batalha com outra pessoa</b>. Cada um canta uma linha e ganha quem tirar mais.</li>
       <li><b>Dupla:</b> toque em <b>Cantar em dupla</b> para duas pessoas cantarem juntas a música inteira. A nota é a mesma para as duas e entra no ranking de cada uma.</li>
       <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li>
-      <li><b>Tema da festa:</b> na tela inicial, o botão <b>Tema</b> troca as cores, os efeitos e as piadinhas: Natal, Réveillon, festa junina ou aniversário (com o nome de quem faz anos). No automático, o app escolhe pela data.</li></ul></details>
+      <li><b>Tema da festa:</b> na tela inicial, o botão <b>Tema</b> troca as cores, os efeitos e as piadinhas: Natal, Réveillon, festa junina ou aniversário (com o nome de quem faz anos). No automático, o app escolhe pela data.</li>
+      <li><b>Modo criança:</b> o botão 🧸 na tela inicial mostra só as músicas infantis, deixa a letra maior e troca a nota por estrelas (sempre carinhosas).</li>
+      <li>Ao <b>encerrar a festa</b>, aparecem o campeão, o <b>mais aplaudido</b> (quem recebeu mais reações pelos celulares) e a <b>música da noite</b>.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
-      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
-      <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li></ul></details>
+      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
+      <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li>
+      <li>Na janela do controle, <b>Convidar pelo WhatsApp</b> manda o link pronto para o grupo da família.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
     <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
   <details><summary>Ranking, medalhas e retrospectiva</summary>
@@ -792,6 +802,15 @@ const favs = new Set(ler('favs', []));
 const salvarFavs = () => gravar('favs', [...favs]);
 const vezes = ler('vezes', {}); // quantas vezes cada música foi cantada
 const nova = m => m.criada > Date.now() - 30 * 864e5; // adicionada nos últimos 30 dias
+let modoCrianca = ler('modoCrianca', false);
+const duracoes = ler('duracoes', {}); // segundos de cada música, aprendidos quando ela toca
+const duracaoDe = m => duracoes[m.codigo] || (m.demo ? 40 : 210); // shortcut: sem tocar antes, chuta 3,5 min; melhora sozinho
+function esperaMin(k) { // minutos até a vez da posição k da fila: o resto da música atual, as da frente e a tela da nota
+  const agora = atual ? Math.max(0, (isFinite(atual.tocador.duracao) ? atual.tocador.duracao : 0) - Math.min(atual.tocador.tempo(), 1e6)) + 20 : 0;
+  return Math.round((agora + fila.slice(0, k).reduce((s, f) => s + duracaoDe(f.m) + 23, 0)) / 60);
+}
+const textoEspera = min => min < 1 ? 'menos de 1 min' : min === 1 ? 'cerca de 1 min' : `uns ${min} min`;
+const visiveis = () => modoCrianca ? catalogo.filter(m => m.categoria === 'Infantil') : catalogo; // no modo criança, só as infantis
 let cat = Object.keys(vezes).length ? TOP : 'Todas';
 let ultimoCantor = ler('ultimoCantor', '');
 
@@ -1013,7 +1032,7 @@ function sortearVez(pessoas, cantadas, catalogo, ultimo) {
 }
 console.assert(sortearVez(['Ana', 'Beto'], ['Ana'], [1], 'Ana').cantor === 'Beto' &&
   sortearVez(['Ana', 'Beto'], ['Ana', 'Beto'], [1], 'Beto').cantor === 'Ana', 'sortearVez');
-$('#comecarFesta').onclick = () => { festa = { inicio: Date.now(), pessoas: nomesRecentes() }; salvarFesta(); avisar('A festa começou!'); };
+$('#comecarFesta').onclick = () => { festa = { inicio: Date.now(), pessoas: nomesRecentes(), reacoes: {} }; salvarFesta(); avisar('A festa começou!'); };
 $('#festaForm').onsubmit = e => {
   e.preventDefault();
   const n = $('#festaNome').value.trim(); if (!n) return;
@@ -1026,18 +1045,32 @@ $('#sortear').onclick = () => {
   if (!catalogo.length) return avisar('O catálogo está vazio.', true);
   const noite = daNoite(), tocadas = new Set(noite.map(h => h.codigo));
   const cantadas = [...noite.map(h => h.cantor), ...fila.flatMap(f => [f.cantor, f.cantor2])].filter(Boolean);
-  const novas = catalogo.filter(m => !tocadas.has(m.codigo));
-  const { cantor, m } = sortearVez(festa.pessoas, cantadas, novas.length ? novas : catalogo, noite[0]?.cantor);
+  const novas = visiveis().filter(m => !tocadas.has(m.codigo));
+  const { cantor, m } = sortearVez(festa.pessoas, cantadas, novas.length ? novas : visiveis(), noite[0]?.cantor);
   const desafio = Math.random() < 0.4 ? DESAFIOS[Math.floor(Math.random() * DESAFIOS.length)] : null; // nem toda vez, para continuar surpresa
   fila.unshift({ m, cantor, desafio }); tocarFila();
   avisar(desafio ? `Sorteio: ${cantor} canta ${m.titulo}. Com desafio!` : `Sorteio: ${cantor} canta ${m.titulo}`);
 };
+// destaques da noite: o mais aplaudido (reações dos celulares) e a música mais cantada na festa
+function destaquesNoite(noite, reacoes = {}) {
+  const [aplaudido, palmas] = Object.entries(reacoes).sort((a, b) => b[1] - a[1])[0] || [];
+  const conta = new Map(); noite.forEach(h => conta.set(h.titulo, (conta.get(h.titulo) || 0) + 1));
+  const [musica, vezesNoite] = [...conta].sort((a, b) => b[1] - a[1])[0] || [];
+  return { aplaudido, palmas, musica, vezesNoite };
+}
+console.assert((d => d.aplaudido === 'Beto' && d.palmas === 9 && d.musica === 'A' && d.vezesNoite === 2)
+  (destaquesNoite([{ titulo: 'A' }, { titulo: 'B' }, { titulo: 'A' }], { Ana: 3, Beto: 9 })), 'destaquesNoite');
 $('#encerrarFesta').onclick = () => {
-  const pl = placarNoite();
+  const pl = placarNoite(), d = destaquesNoite(daNoite(), festa?.reacoes);
   festa = null; salvarFesta();
-  if (!pl.length) return avisar('Festa encerrada');
-  const [c] = pl;
-  folha(`${c.nome} venceu a festa com ${c.soma} pontos!`, [{ rotulo: 'Fechar', icone: 'close', fn: () => {} }]);
+  if (!pl.length && !d.musica) return avisar('Festa encerrada');
+  const linhas = [
+    ...(pl.length ? [{ rotulo: `🏆 Campeão: ${pl[0].nome}, ${pl[0].soma} pontos`, icone: 'trophy' }] : []),
+    ...(d.aplaudido ? [{ rotulo: `👏 Mais aplaudido: ${d.aplaudido}, ${d.palmas} ${d.palmas > 1 ? 'reações' : 'reação'}`, icone: 'heart' }] : []),
+    ...(d.musica ? [{ rotulo: `🎵 Música da noite: ${d.musica}${d.vezesNoite > 1 ? `, cantada ${d.vezesNoite} vezes` : ''}`, icone: 'note' }] : []),
+  ].map(l => ({ ...l, fn: () => {} }));
+  folha(pl.length ? `${pl[0].nome} venceu a festa!` : 'Fim da festa!', linhas);
+  if (pl.length) efeitos.festejar();
 };
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 // ranking: maior nota de cada cantor; desempate pela média e depois por quem cantou mais
@@ -1339,7 +1372,7 @@ function render() {
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
   trechos = new Map();
   $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
-  let achadas = catalogo
+  let achadas = visiveis()
     .filter(m => cat === 'Todas' || (cat === TOP ? vezes[m.codigo] : cat === NOVAS ? nova(m) : cat === FAV ? favs.has(m.codigo) : m.categoria === cat))
     .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
@@ -1364,22 +1397,22 @@ function renderMusicas() {
   $('#letrasMus').hidden = true;
   const lista = (ms, rank) => ms.length ? `<ul class="lista">${ms.map((m, i) => linhaMusica(m, i, rank)).join('')}</ul>` : '<p class="vazio">Nenhuma música aqui ainda.</p>';
   let html;
-  if (filtroMus) html = lista(catalogo.filter(m => (filtroMus.tipo === 'artista' ? m.artista : m.categoria) === filtroMus.valor && passa(m)).sort(porTitulo));
+  if (filtroMus) html = lista(visiveis().filter(m => (filtroMus.tipo === 'artista' ? m.artista : m.categoria) === filtroMus.valor && passa(m)).sort(porTitulo));
   else if (modoMus === 'az') {
-    const grupos = new Map(); catalogo.filter(passa).sort(porTitulo).forEach(m => { const l = letraDe(m.titulo); grupos.set(l, [...(grupos.get(l) || []), m]); });
+    const grupos = new Map(); visiveis().filter(passa).sort(porTitulo).forEach(m => { const l = letraDe(m.titulo); grupos.set(l, [...(grupos.get(l) || []), m]); });
     $('#letrasMus').hidden = grupos.size < 2;
     $('#letrasMus').innerHTML = [...grupos.keys()].map(l => `<button data-ir-letra="${l}" aria-label="Ir para a letra ${l}">${l}</button>`).join('');
     html = grupos.size ? [...grupos].map(([l, ms]) => `<h3 class="grupo-letra" id="letra-${l === '#' ? 'num' : l}">${l}</h3>${lista(ms)}`).join('') : lista([]);
   } else if (modoMus === 'artistas') {
-    const cont = new Map(); catalogo.filter(passa).forEach(m => cont.set(m.artista, (cont.get(m.artista) || 0) + 1));
+    const cont = new Map(); visiveis().filter(passa).forEach(m => cont.set(m.artista, (cont.get(m.artista) || 0) + 1));
     html = cont.size ? `<ul class="lista">${[...cont].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([a, n]) => `<li class="item artista"><button class="principal" data-artista="${esc(a)}">
       <span class="disco">${esc(letraDe(a))}</span><span class="textos"><b>${esc(a)}</b><small>${n} música${n > 1 ? 's' : ''}</small></span></button></li>`).join('')}</ul>` : lista([]);
   } else if (modoMus === 'generos') {
-    html = `<div class="grade-generos">${CATS.map((c, i) => { const n = catalogo.filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
+    html = `<div class="grade-generos">${CATS.map((c, i) => { const n = visiveis().filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
       return n ? `<button class="genero" data-genero="${esc(c)}" style="background:linear-gradient(145deg,${c1},${c2})"><b>${esc(c)}</b><small>${n} música${n > 1 ? 's' : ''}</small></button>` : ''; }).join('')}</div>`;
-  } else if (modoMus === 'top') html = lista(catalogo.filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), true);
-  else if (modoMus === 'novas') html = lista(catalogo.filter(m => nova(m) && passa(m)).sort((a, b) => b.criada - a.criada));
-  else html = lista(catalogo.filter(m => favs.has(m.codigo) && passa(m)).sort(porTitulo));
+  } else if (modoMus === 'top') html = lista(visiveis().filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), true);
+  else if (modoMus === 'novas') html = lista(visiveis().filter(m => nova(m) && passa(m)).sort((a, b) => b.criada - a.criada));
+  else html = lista(visiveis().filter(m => favs.has(m.codigo) && passa(m)).sort(porTitulo));
   $('#corpoMus').innerHTML = html;
 }
 $('#modosMus').onclick = e => { const k = e.target.closest('[data-modo]')?.dataset.modo; if (k) { modoMus = k; filtroMus = null; renderMusicas(); } };
@@ -1432,13 +1465,13 @@ function abrirAba(aba, ir) {
   render(); syncBarra(); scrollTo(0, 0);
   const l = $(`#${aba} .lista`); if (l) { l.classList.add('cascata'); setTimeout(() => l.classList.remove('cascata'), 700); }
 }
-$('#aleatoria').onclick = () => pedirCantor(catalogo[Math.floor(Math.random() * catalogo.length)], 'cantar');
+$('#aleatoria').onclick = () => { const v = visiveis(); if (v.length) pedirCantor(v[Math.floor(Math.random() * v.length)], 'cantar'); };
 $('#atalhoControle').onclick = () => abrirControleTV();
 $('#atalhoTv').onclick = () => $('#tvTopo').click();
 $('#atalhoGuia').onclick = () => abrirGuia();
 const CORES_CAPA = [['#F7C25E','#E39A22'],['#FF9A7A','#F0623F'],['#9FE6CC','#4FBF98'],['#F6EFE3','#D9C9AE'],['#FFC9A8','#F08F5A'],['#C9E88A','#8FBF3C']];
 function renderCapas() { // mais cantadas: capa colorida pela categoria, sem precisar de imagem
-  const top = catalogo.filter(m => vezes[m.codigo]).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 10);
+  const top = visiveis().filter(m => vezes[m.codigo]).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 10);
   $('#maisCantadasBox').hidden = !top.length;
   $('#capas').innerHTML = top.map(m => { const [c1, c2] = CORES_CAPA[Math.max(0, CATS.indexOf(m.categoria)) % CORES_CAPA.length];
     return `<button class="capa" data-cantar="${esc(m.codigo)}" aria-label="Cantar ${esc(m.titulo)}"><span class="arte" style="background:linear-gradient(145deg,${c1},${c2})" aria-hidden="true">${esc(m.titulo.trim()[0] || '♪')}</span>
@@ -1517,7 +1550,7 @@ function renderFila() {
   $('#palcoSub').textContent = p ? `Primeiro: ${quem(p)}, com ${p.m.titulo}.` : saudacaoTema();
   $('#listaFila').innerHTML = fila.length ? fila.map((f, i) => `
     <li class="item"><span class="pos">${i + 1}º</span>
-      <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span>
+      <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}, ${i === 0 ? 'é a próxima' : `vez em ${textoEspera(esperaMin(i))}`}</small></span>
       <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
     : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
   $('#comecar').hidden = $('#salvarPlaylist').hidden = !fila.length;
@@ -1760,9 +1793,10 @@ const WORKLET = `class Tom extends AudioWorkletProcessor {
   }
 }
 registerProcessor('tom', Tom);`;
-let cadeiaP, tomNode, fonteVideo, saidaGravacao;
+let cadeiaP, tomNode, fonteVideo, saidaGravacao, entradaMusica, volMusica = ler('volMusica', 1);
 const cadeia = () => cadeiaP ??= (async () => { // tudo o que toca passa por aqui -> mudança de tom -> caixa de som
   const c = audioCtx(), entrada = c.createGain();
+  entradaMusica = entrada; entrada.gain.value = volMusica; // volume só da música (a voz no eco não muda)
   try {
     await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     tomNode = new AudioWorkletNode(c, 'tom', { outputChannelCount: [2] });
@@ -1784,6 +1818,15 @@ function aplicarTom(n) {
 const tomAtual = () => (atual && tons[atual.item.m.codigo]) || 0;
 const freq = n => { const [, l, o] = n.match(/([A-G]#?)(\d)/); return 440 * 2 ** (('C C#D D#E F F#G G#A A#B '.indexOf(l.padEnd(2)) / 2 - 9) / 12 + (o - 4)); };
 
+// letra acendendo palavra por palavra: o tempo da linha é dividido pelas palavras, pelo tamanho de cada uma
+function palavrasAcesas(texto, p) {
+  const ps = String(texto || '').split(/\s+/).filter(Boolean); if (!ps.length) return '♪';
+  const total = ps.reduce((s, w) => s + w.length + 1, 0); let ini = 0;
+  return ps.map(w => { const a = ini / total * 100, b = (ini += w.length + 1) / total * 100;
+    const q = Math.max(0, Math.min(100, (p - a) / (b - a) * 100));
+    return `<span class="pal${q > 0 && q < 100 ? ' viva' : ''}" style="--q:${q.toFixed(0)}%">${esc(w)}</span>`; }).join(' ');
+}
+console.assert(palavrasAcesas('ab cd', 50).includes('--q:100%') && palavrasAcesas('ab cd', 50).includes('--q:0%') && palavrasAcesas('', 10) === '♪', 'palavrasAcesas');
 function tocadorDemo(m, saida) { // sintetiza a melodia e gera a letra com os tempos
   const c = audioCtx(), beat = 60 / m.bpm, letra = [], melodia = [];
   let t = 2 * beat;
@@ -1945,6 +1988,7 @@ async function tocarFila() {
   $('#prog').style.width = '0%';
   if (!await contagem(sessao)) return;
   const tocador = item.m.demo ? tocadorDemo(item.m, saida) : tocadorArquivo(item.m, saida);
+  setTimeout(() => { const d = Math.round(tocador.duracao); if (d > 5 && isFinite(d) && duracoes[item.m.codigo] !== d) { duracoes[item.m.codigo] = d; gravar('duracoes', duracoes); } }, 3000);
   const semLetra = !tocador.letra.length; // vídeo com a letra já na imagem
   if (semLetra) tocador.letra = [{ t: 0, texto: '♪' }];
   $('#letra').hidden = semLetra;
@@ -1963,8 +2007,8 @@ async function tocarFila() {
     const t = tocador.tempo(), L = tocador.letra;
     const i = L.findLastIndex(l => l.t <= t);
     const fim = (L[i + 1]?.t ?? tocador.duracao);
-    const p = i < 0 ? 0 : Math.min(100, (t - L[i].t) / Math.max(0.5, Math.min(fim - L[i].t, 6)) * 100);
-    $('#letra').innerHTML = (i < 0 ? '<div class="linha espera">Prepare a voz…</div>' : `<div class="linha atual" style="--p:${p}%">${esc(L[i].texto) || '♪'}</div>`)
+    const p = i < 0 ? 0 : Math.min(100, (t - L[i].t) / Math.max(0.5, Math.min((fim - L[i].t) * 0.9, 8)) * 100);
+    $('#letra').innerHTML = (i < 0 ? '<div class="linha espera">Prepare a voz…</div>' : `<div class="linha atual">${palavrasAcesas(L[i].texto, p)}</div>`)
       + (L[i + 1] ? `<div class="linha prox">${esc(L[i + 1].texto)}</div>` : '');
     $('#prog').style.width = Math.min(100, t / tocador.duracao * 100) + '%';
     const v = volumeMic();
@@ -2073,7 +2117,17 @@ function aplicarTema() {
   $('#bandeirinhas').hidden = T?.efeito !== 'bandeirinhas';
   renderFila(); efeitos.ligar();
 }
+const PIADAS_CRIANCA = ['Que voz bonita, {n}! Ganhou um abraço!', 'Uau, {n}! Você é uma estrela!', 'Arrasou, {n}! Bate aqui! ✋',
+  '{n}, até os passarinhos ficaram com inveja!', 'Bravo, bravo! Mais uma, {n}!'];
+function aplicarCrianca() {
+  document.body.classList.toggle('crianca', modoCrianca);
+  $('#criancaBtn').textContent = `🧸 Modo criança${modoCrianca ? ': ligado' : ''}`; $('#criancaBtn').setAttribute('aria-pressed', modoCrianca);
+  render(); renderFila();
+}
+$('#criancaBtn').onclick = () => { modoCrianca = !modoCrianca; gravar('modoCrianca', modoCrianca); aplicarCrianca();
+  avisar(modoCrianca ? 'Modo criança: só músicas infantis, letra grande e estrelas no lugar da nota.' : 'Modo criança desligado'); };
 function saudacaoTema() {
+  if (modoCrianca) return 'Modo criança: escolha uma música infantil e cante bem alto!';
   const T = TEMAS[temaAtual()], nome = ler('aniversariante', '');
   if (!T) return 'Ninguém na fila ainda. Escolha uma música ou deixe o app sortear.';
   return temaAtual() === 'aniversario' && nome ? `Parabéns, ${nome}! Quem canta primeiro?` : T.saudacao;
@@ -2192,12 +2246,15 @@ function terminar() {
   avisarMedalhas(item.cantor, antesMedalha); if (item.dupla) avisarMedalhas(item.cantor2, antesMedalha);
   $('#notaCantor').textContent = item.dupla ? quem(item) : item.cantor || '';
   $('#notaFoto').innerHTML = item.dupla ? avatar(item.cantor) + avatar(item.cantor2) : item.cantor ? avatar(item.cantor) : '';
-  if (nota == null) $('#notaNum').textContent = '♪'; else contar($('#notaNum'), nota);
+  if (nota == null) $('#notaNum').textContent = '♪';
+  else if (modoCrianca) $('#notaNum').textContent = '★'.repeat(nota >= 85 ? 5 : nota >= 60 ? 4 : 3).padEnd(5, '☆'); // sempre carinhosa: no mínimo 3 estrelas
+  else contar($('#notaNum'), nota);
   const dica = nota == null || nota >= 75 ? '' : presenca < 50 ? '\nDica: cante mais alto.' : afinacao < 50 ? '\nDica: afine mais a voz.' : '\nDica: solte mais a voz.';
   $('#notaDetalhe').textContent = nota == null ? '' : `Afinação ${afinacao}${tocador.melodia ? '' : ' (geral)'}, presença ${presenca}${dica}`;
   const nomeNota = item.dupla ? quem(item) : item.cantor || 'você';
-  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : piadaDoTema(nota, nomeNota) || piada(PIADAS, nota, { n: nomeNota });
-  if (nota >= 75) efeitos.festejar();
+  $('#notaMsg').textContent = nota == null ? 'Ligue o microfone para receber nota.' : modoCrianca ? piada([[0, PIADAS_CRIANCA]], 0, { n: nomeNota }) : piadaDoTema(nota, nomeNota) || piada(PIADAS, nota, { n: nomeNota });
+  if (nota >= 75 || (modoCrianca && nota != null)) efeitos.festejar();
+  $('#notaNum').classList.toggle('estrelas', modoCrianca && nota != null);
   $('#notaProx').textContent = fila.length ? `Já já: ${fila[0].m.titulo}, com ${quem(fila[0])}` : 'Fim da fila.';
   $('#nota').hidden = false;
   const entrada = historico[0], podeBonus = !!(item.desafio && item.cantor && nota != null);
@@ -2312,6 +2369,9 @@ $('#maisPalco').onclick = () => folha('Opções', [
   { rotulo: eco ? 'Desligar eco na caixa' : 'Ligar eco na caixa (use fone)', icone: 'echo', fn: () => {
     eco = !eco; if (mic) mic.saida.gain.value = eco ? 1 : 0; avisar(eco ? 'Eco ligado' : 'Eco desligado');
   } },
+  { rotulo: `Volume da música: ${Math.round(volMusica * 100)}%`, icone: 'minus', fn: () => folha('Volume da música', [100, 80, 60, 40, 20].map(v => ({
+    rotulo: `${v}%${Math.round(volMusica * 100) === v ? ' (agora)' : ''}`, icone: 'note', fn: () => {
+      volMusica = v / 100; gravar('volMusica', volMusica); if (entradaMusica) entradaMusica.gain.value = volMusica; avisar(`Música em ${v}%`); } }))) },
   { rotulo: ['Letra maior', 'Letra enorme', 'Letra no tamanho normal'][tamLetra], icone: 'plus', fn: () => { tamLetra = (tamLetra + 1) % 3; gravar('tamLetra', tamLetra); aplicarVisual(); } },
   { rotulo: contraste ? 'Desligar alto contraste' : 'Alto contraste', icone: 'note', fn: () => { contraste = !contraste; gravar('contraste', contraste); aplicarVisual(); } },
   { rotulo: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', icone: 'expand', fn: telaCheia },
@@ -2432,6 +2492,14 @@ async function desligarControle() {
   if (c) await supa.removeChannel(c);
 }
 $('#ctlDesligar').onclick = () => desligarControle().then(() => avisar('Controle desligado'));
+async function convidar() { // mensagem pronta com o link do controle; no celular abre o menu de compartilhar
+  if (!codigoTV) return avisar('Ligue o controle pelo celular primeiro.', true);
+  const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
+  const texto = `🎤 Vem cantar com a gente no Cantoria! Toque no link para escolher sua música e entrar na fila: ${url}`;
+  if (navigator.share) { try { return await navigator.share({ text: texto }); } catch (e) { if (e.name === 'AbortError') return; } }
+  open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+}
+$('#ctlConvidar').onclick = convidar;
 // QR fixo da casa: um código de 6 letras que não muda, para imprimir e colar na parede; a TV se conecta sozinha ao abrir o app
 async function qrDaParede(trocar) {
   const janela = open('', '_blank'); // abre já, ainda no toque, para o navegador não bloquear
@@ -2458,7 +2526,7 @@ async function desligarQrFixo() {
   avisar('QR fixo desligado. O QR da parede parou de funcionar.');
 }
 const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor: quem(atual.item) } : null,
-  fila: fila.map(f => ({ titulo: f.m.titulo, cantor: quem(f) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
+  fila: fila.map((f, i) => ({ titulo: f.m.titulo, cantor: quem(f), min: esperaMin(i) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
 function enviarEstado() { renderEspera(); if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
 function comandoRemoto(p) { // tudo que chega do celular é conferido antes de mexer em algo
   if (p?.tipo === 'reacao') return mostrarReacao(p.emoji); // reação tem limite próprio: não atrapalha pausar e pular
@@ -2468,7 +2536,7 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   if (p.tipo === 'pedirEstado') {
     celulares++; $('#ctlConectados').textContent = plural(celulares);
     avisar('Um celular entrou como controle');
-    enviar(canalTV, 'catalogo', { musicas: catalogo.map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista })) });
+    enviar(canalTV, 'catalogo', { musicas: visiveis().map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista })) });
   } else if (p.tipo === 'fila') {
     const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return;
     const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
@@ -2495,6 +2563,7 @@ function mostrarReacao(emoji) {
   const el = document.createElement('span');
   el.className = 'reacao'; el.textContent = emoji; el.style.left = `${8 + Math.random() * 84}%`;
   $('#palco').append(el); setTimeout(() => el.remove(), 2700);
+  if (festa && atual && !atual.amostras) { const k = quem(atual.item); festa.reacoes = festa.reacoes || {}; festa.reacoes[k] = (festa.reacoes[k] || 0) + 1; gravar('festa', festa); } // conta para o "mais aplaudido"
 }
 // votação do público: abre no fim da música se há celular conectado; um voto por celular
 let votacao = null;
@@ -2581,7 +2650,7 @@ function avisoDaVez(e) {
   let html = '', chave = '', minha = false;
   if (e?.tocando && sou(e.tocando.cantor)) { html = `🎤 É a sua vez!<small>${esc(String(e.tocando.titulo))}. Vá até o microfone.</small>`; chave = 'agora:' + e.tocando.titulo; minha = true; }
   else if (pos === 0) { html = `Você é o próximo!<small>${esc(String(fila[0].titulo))}. Prepare a voz.</small>`; chave = 'prox:' + fila[0].titulo; }
-  else if (pos > 0) html = `Você está em ${pos + 1}º na fila<small>${esc(String(fila[pos].titulo))}</small>`;
+  else if (pos > 0) { const min = Math.max(0, Math.round(+fila[pos].min || 0)); html = `Você está em ${pos + 1}º na fila<small>${esc(String(fila[pos].titulo))}. Sua vez em ${textoEspera(min)}.</small>`; }
   $('#ctlVez').hidden = !html; $('#ctlVez').innerHTML = html; $('#ctlVez').classList.toggle('minha-vez', minha);
   if (chave && chave !== ultimoAvisoVez) navigator.vibrate?.(minha ? [200, 100, 200] : [120, 80, 120]); // vibra uma vez por aviso
   ultimoAvisoVez = chave;
@@ -2631,7 +2700,7 @@ $('#entrarBtn').onclick = () => entrarControle($('#entrarCodigo').value);
 const codigoUrl = new URLSearchParams(location.search).get('controle');
 if (codigoUrl) entrarControle(codigoUrl);
 
-carregar(); renderFila(); renderPedidos(); aplicarTema();
+carregar(); renderFila(); renderPedidos(); aplicarTema(); aplicarCrianca();
 setTimeout(backupAutomatico, 1500); // depois de o app abrir, para não atrasar a primeira tela
 setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // QR fixo: a TV já fica esperando os celulares
 </script>
