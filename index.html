@@ -531,7 +531,8 @@
       <li><b>Modo festa:</b> na aba Fila, toque em <b>Começar uma festa</b> e depois em <b>Sortear e cantar</b>. O app sorteia quem canta e a música, às vezes com um desafio que vale pontos extras.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
-      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim.</li></ul></details>
+      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim.</li>
+      <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
     <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
   <details><summary>Ranking, medalhas e retrospectiva</summary>
@@ -548,7 +549,7 @@
 <dialog id="dlgEntrar" aria-labelledby="entrarTitulo"><div class="dentro">
   <h3 id="entrarTitulo">Usar como controle</h3>
   <p class="dica">Na TV, toque no botão de TV e depois em Controlar pelo celular. Digite aqui o código que aparecer.</p>
-  <form id="formEntrar"><input id="entrarCodigo" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KBTM" aria-label="Código da TV"></form>
+  <form id="formEntrar"><input id="entrarCodigo" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="KBTM" aria-label="Código da TV"></form>
   <div class="botoes"><button class="botao" data-fechar>Cancelar</button><button class="botao forte" id="entrarBtn">Entrar</button></div>
 </div></dialog>
 <div id="controle" hidden>
@@ -1864,6 +1865,11 @@ async function enviarTv() {
 $('#tvTopo').onclick = () => folha('TV e controle', [
   { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
   { rotulo: 'Controlar pelo celular', icone: 'queue', fn: abrirControleTV },
+  { rotulo: ler('codigoCasa', '') ? 'Imprimir o QR fixo da parede' : 'QR fixo para colar na parede', icone: 'download', fn: () => qrDaParede(false) },
+  ...(ler('codigoCasa', '') ? [
+    { rotulo: 'Trocar o código do QR fixo', icone: 'queue', fn: () => qrDaParede(true) },
+    { rotulo: 'Desligar o QR fixo', icone: 'close', perigo: true, fn: desligarQrFixo },
+  ] : []),
   { rotulo: 'Tela de espera (fila e placar na TV)', icone: 'trophy', fn: () => { esperaLigada = true; renderEspera(); } },
   { rotulo: 'Usar este aparelho como controle', icone: 'play', fn: () => { $('#entrarCodigo').value = ''; $('#dlgEntrar').showModal(); } },
 ]);
@@ -1927,9 +1933,10 @@ $('#espera').onclick = e => {
   if (e.target.id === 'esperaCheia') document.fullscreenElement ? document.exitFullscreen() : $('#espera').requestFullscreen();
 };
 let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
-async function abrirControleTV() {
+const novoCodigo = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETRAS[b % LETRAS.length]).join('');
+async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (QR fixo, ao abrir o app)
   if (!canalTV) {
-    codigoTV = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => LETRAS[b % LETRAS.length]).join('');
+    codigoTV = ler('codigoCasa', '') || novoCodigo(4); // com QR fixo, o código da casa não muda
     try {
       const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
       c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
@@ -1939,19 +1946,47 @@ async function abrirControleTV() {
   const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
   $('#ctlCodigo').textContent = codigoTV; $('#ctlUrl').textContent = url;
   $('#ctlConectados').textContent = celulares ? plural(celulares) : 'Esperando um celular…';
-  $('#dlgControle').showModal();
+  if (mostrar) $('#dlgControle').showModal();
   try {
     const { default: qrcode } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm');
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     qrSvg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     $('#ctlQR').innerHTML = qrSvg; $('#ctlQR').hidden = false;
   } catch (e) { console.warn(e); qrSvg = ''; $('#ctlQR').hidden = true; } // sem QR, o código e o endereço continuam valendo
-  esperaLigada = true; renderEspera(); // a TV passa a mostrar a fila e o QR entre as músicas
+  if (mostrar) esperaLigada = true; // a TV passa a mostrar a fila e o QR entre as músicas
+  renderEspera();
 }
-$('#ctlDesligar').onclick = async () => {
+async function desligarControle() {
   enviar(canalTV, 'fim', {}); const c = canalTV; canalTV = null; codigoTV = ''; qrSvg = ''; renderEspera();
-  $('#dlgControle').close(); if (c) await supa.removeChannel(c); avisar('Controle desligado');
-};
+  if ($('#dlgControle').open) $('#dlgControle').close();
+  if (c) await supa.removeChannel(c);
+}
+$('#ctlDesligar').onclick = () => desligarControle().then(() => avisar('Controle desligado'));
+// QR fixo da casa: um código de 6 letras que não muda, para imprimir e colar na parede; a TV se conecta sozinha ao abrir o app
+async function qrDaParede(trocar) {
+  const janela = open('', '_blank'); // abre já, ainda no toque, para o navegador não bloquear
+  if (trocar || !ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6));
+  if (canalTV && codigoTV !== ler('codigoCasa', '')) await desligarControle(); // celulares no código antigo saem
+  await abrirControleTV({ mostrar: false });
+  if (!canalTV) return janela?.close();
+  if (trocar) avisar('Código trocado. Imprima o QR novo: o antigo parou de funcionar.');
+  if (!janela) return avisar(`QR fixo ligado com o código ${codigoTV}. Seu navegador bloqueou a página de impressão.`, true);
+  const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
+  janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cantoria: entre na fila</title>
+    <style>body{font-family:system-ui,sans-serif;text-align:center;margin:40px;color:#0B221E}h1{font-size:44px;margin:0 0 8px}
+    p{font-size:22px;margin:8px 0}.qr{width:min(80vw,420px);margin:24px auto}.qr svg{width:100%;height:auto}
+    .cod{font-size:64px;font-weight:800;letter-spacing:.15em;margin:8px 0}button{font-size:18px;padding:10px 24px;margin-top:24px}
+    @media print{button{display:none}}</style>
+    <h1>🎤 Cantoria</h1><p>Aponte a câmera do celular e entre na fila do karaokê</p>
+    <div class="qr">${qrSvg}</div><p>ou abra ${esc(location.host + location.pathname)}, toque no botão de TV e digite</p>
+    <p class="cod">${codigoTV}</p><p>Funciona quando o Cantoria estiver aberto na TV.</p>
+    <button onclick="print()">Imprimir</button></html>`);
+  janela.document.close();
+}
+async function desligarQrFixo() {
+  gravar('codigoCasa', ''); await desligarControle();
+  avisar('QR fixo desligado. O QR da parede parou de funcionar.');
+}
 const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor: quem(atual.item) } : null,
   fila: fila.map(f => ({ titulo: f.m.titulo, cantor: quem(f) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
 function enviarEstado() { renderEspera(); if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
@@ -2036,8 +2071,8 @@ $('#ctlVoto').onclick = e => {
 };
 const cmd = p => enviar(canalCel, 'cmd', p);
 async function entrarControle(codigo) {
-  codigo = String(codigo).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-  if (codigo.length !== 4) return avisar('O código tem 4 letras.', true);
+  codigo = String(codigo).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  if (codigo.length !== 4 && codigo.length !== 6) return avisar('O código tem 4 letras (ou 6, no QR da parede).', true);
   if ($('#dlgEntrar').open) $('#dlgEntrar').close();
   $('#controle').hidden = false; document.body.style.overflow = 'hidden';
   $('#ctlCod').textContent = codigo; $('#ctlNome').value = ultimoCantor; estadoCel = null; catalogoCel = []; renderControle('Conectando…');
@@ -2050,7 +2085,7 @@ async function entrarControle(codigo) {
      .on('broadcast', { event: 'fimVotacao' }, ({ payload }) => { if (votoCel?.id === payload?.id) { votoCel = null; renderVoto(); } });
     await assinar(c); canalCel = c;
     cmd({ tipo: 'pedirEstado' });
-    timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira o código na tela da TV.`), 6000);
+    timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira se o Cantoria está aberto na TV e se o código está certo.`), 6000);
   } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); }
 }
 async function sairControle() {
@@ -2099,6 +2134,7 @@ if (codigoUrl) entrarControle(codigoUrl);
 
 carregar(); renderFila(); renderPedidos();
 setTimeout(backupAutomatico, 1500); // depois de o app abrir, para não atrasar a primeira tela
+setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // QR fixo: a TV já fica esperando os celulares
 </script>
 </body>
 </html>
