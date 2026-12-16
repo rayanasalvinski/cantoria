@@ -115,6 +115,17 @@
   #ctlVez small { display:block; font-weight:600; font-size:.95rem; }
   #ctlVez.minha-vez { background:var(--mostarda); color:var(--escuro); animation:pulso 1.6s ease-in-out infinite; }
   #ctlPedido { display:grid; gap:10px; margin-top:8px; }
+  /* perfil */
+  #dlgPerfil { width:100%; height:100%; max-height:none; margin:0; border-radius:0; background:var(--fundo); }
+  #dlgPerfil .dentro { max-width:760px; height:100%; margin:0 auto; overflow:auto; padding-top:max(24px, env(safe-area-inset-top)); }
+  .perfil-cab { display:flex; align-items:center; gap:14px; } .perfil-cab .avatar { width:64px; height:64px; font-size:1.4rem; }
+  #perfilNome { font-size:clamp(1.8rem,6vw,2.6rem); }
+  .perfil-numeros { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .perfil-numeros div { padding:14px; border-radius:18px; background:var(--sup); } .perfil-numeros b { display:block; font-size:2rem; font-weight:800; letter-spacing:-.04em; color:var(--mostarda); font-variant-numeric:tabular-nums; }
+  .perfil-numeros small { color:var(--apagado); }
+  #perfilGrafico svg { display:block; width:100%; height:auto; } #perfilGrafico text { fill:var(--apagado); font:600 12px var(--fonte); }
+  .nome-perfil { display:block; max-width:100%; padding:0; border:0; background:none; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; font-size:1.08rem; text-align:left; }
+  .nome-perfil:hover { color:var(--mostarda); text-decoration:underline; }
   /* aba Músicas */
   #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
   .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
@@ -673,10 +684,19 @@
   <details><summary>Adicionar músicas</summary>
     <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
   <details><summary>Ranking, medalhas e retrospectiva</summary>
-    <p>Na aba <b>Ranking</b> ficam as maiores notas, as medalhas de cada pessoa (toque nelas para ver os nomes), o histórico e a <b>retrospectiva</b> do mês ou do ano para mandar no grupo.</p></details>
+    <p>Na aba <b>Ranking</b> ficam as maiores notas, as medalhas de cada pessoa (toque nelas para ver os nomes), o <b>perfil</b> de cada cantor (toque no nome: músicas que mais canta e o gráfico das notas), o histórico e a <b>retrospectiva</b> do mês ou do ano para mandar no grupo.</p></details>
   <details><summary>Backup e instalar o app</summary>
     <p>As músicas ficam só neste aparelho. Em <b>+ Música → Backup</b> você salva tudo num arquivo ou liga o backup automático numa pasta. Em <b>Espaço no aparelho</b> você vê quanto cada música ocupa e apaga as que ninguém canta. Para ter o ícone na tela, use <b>Instalar app</b> (ou, no iPhone, Compartilhar → Adicionar à Tela de Início).</p></details>
   <div class="botoes"><button class="botao forte" data-fechar>Entendi</button></div>
+</div></dialog>
+<dialog id="dlgPerfil" aria-labelledby="perfilNome"><div class="dentro">
+  <div class="guia-topo"><div class="perfil-cab"><span id="perfilFoto"></span><h3 id="perfilNome"></h3></div>
+    <button class="redondo" data-fechar title="Fechar" aria-label="Fechar o perfil"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="perfil-numeros" id="perfilNumeros"></div>
+  <h2>Como as notas evoluíram</h2><div id="perfilGrafico"></div>
+  <h2>Músicas que mais canta</h2><ul class="lista" id="perfilMusicas"></ul>
+  <div id="perfilMedalhasBox"><h2>Medalhas</h2><ul class="lista" id="perfilMedalhas"></ul></div>
+  <h2>Últimas apresentações</h2><ul class="lista" id="perfilUltimas"></ul>
 </div></dialog>
 <div id="convite" hidden role="status"><span>Primeira vez por aqui? O guia mostra tudo em 1 minuto.</span>
   <button class="botao forte" id="conviteAbrir">Ver o guia</button>
@@ -1021,6 +1041,46 @@ $('#encerrarFesta').onclick = () => {
 };
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 // ranking: maior nota de cada cantor; desempate pela média e depois por quem cantou mais
+// ---------- Perfil de cada cantor (tudo vem do histórico) ----------
+function dadosPerfil(nome, lista = historico) {
+  const k = nome.trim().toLowerCase(), minhas = lista.filter(h => (h.cantor || '').trim().toLowerCase() === k);
+  const comNota = minhas.filter(h => h.nota != null), conta = new Map();
+  minhas.forEach(h => conta.set(h.titulo, { n: (conta.get(h.titulo)?.n || 0) + 1, codigo: h.codigo }));
+  const melhor = comNota.reduce((a, h) => (!a || h.nota > a.nota ? h : a), null);
+  return { minhas, comNota, melhor, media: comNota.length ? Math.round(comNota.reduce((s, h) => s + h.nota, 0) / comNota.length) : null,
+    top: [...conta].sort((a, b) => b[1].n - a[1].n).slice(0, 5) };
+}
+console.assert((d => d.minhas.length === 3 && d.melhor.nota === 90 && d.media === 75 && d.top[0][0] === 'A' && d.top[0][1].n === 2)
+  (dadosPerfil('ana', [{ cantor: 'Ana', titulo: 'A', nota: 60 }, { cantor: 'ana ', titulo: 'A', nota: 90 }, { cantor: 'Ana', titulo: 'B', nota: null }, { cantor: 'Beto', titulo: 'A', nota: 100 }])), 'dadosPerfil');
+function graficoNotas(pontos) { // linha das últimas 20 notas, da mais antiga para a mais nova
+  if (pontos.length < 2) return '<p class="dica">O gráfico aparece a partir de duas músicas com nota.</p>';
+  const L = 640, A = 200, m = { e: 34, d: 12, t: 12, b: 26 }, w = L - m.e - m.d, h = A - m.t - m.b;
+  const x = i => m.e + (pontos.length === 1 ? w / 2 : i / (pontos.length - 1) * w), y = v => m.t + h - v / 100 * h;
+  const linha = pontos.map((p, i) => `${x(i).toFixed(1)},${y(p.nota).toFixed(1)}`).join(' ');
+  const grade = [0, 50, 100].map(v => `<line x1="${m.e}" x2="${L - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(246,239,227,.12)"/><text x="${m.e - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+  const prim = new Date(pontos[0].quando).toLocaleDateString('pt-BR'), ult = new Date(pontos.at(-1).quando).toLocaleDateString('pt-BR');
+  return `<svg viewBox="0 0 ${L} ${A}" role="img" aria-label="Notas de ${pontos.length} músicas, de ${prim} a ${ult}: começou com ${pontos[0].nota} e a última foi ${pontos.at(-1).nota}.">
+    ${grade}<polyline points="${linha}" fill="none" stroke="var(--mostarda)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pontos.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.nota)}" r="${i === pontos.length - 1 ? 6 : 4}" fill="var(--mostarda)"><title>${esc(p.titulo)}: ${p.nota}</title></circle>`).join('')}
+    <text x="${m.e}" y="${A - 6}">${prim}</text><text x="${L - m.d}" y="${A - 6}" text-anchor="end">${ult}</text></svg>`;
+}
+function abrirPerfil(nome) {
+  const d = dadosPerfil(nome), md = medalhas(nome);
+  $('#perfilNome').textContent = nome; $('#perfilFoto').innerHTML = avatar(nome);
+  $('#perfilNumeros').innerHTML = [[d.minhas.length, d.minhas.length === 1 ? 'música cantada' : 'músicas cantadas'], [d.melhor?.nota ?? '–', d.melhor ? `melhor nota, em ${esc(d.melhor.titulo)}` : 'melhor nota'],
+    [d.media ?? '–', 'média das notas'], [md.length, md.length === 1 ? 'medalha' : 'medalhas']].map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join('');
+  $('#perfilGrafico').innerHTML = graficoNotas(d.comNota.slice(0, 20).reverse());
+  $('#perfilMusicas').innerHTML = d.top.map(([titulo, { n, codigo }]) => `<li class="item"><span class="textos"><b>${esc(titulo)}</b><small>cantada ${n} ${n > 1 ? 'vezes' : 'vez'}</small></span>
+    ${catalogo.some(m => m.codigo === codigo) ? `<button class="mini" data-perfil-cantar="${esc(codigo)}" title="Cantar de novo" aria-label="${esc(nome)} cantar ${esc(titulo)} de novo">${ic('play')}</button>` : ''}</li>`).join('') || '<li class="vazio">Ainda não cantou nenhuma música até o fim.</li>';
+  $('#perfilMedalhasBox').hidden = !md.length;
+  $('#perfilMedalhas').innerHTML = md.map(x => `<li class="item"><span class="pos">${x.e}</span><span class="textos"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></li>`).join('');
+  $('#perfilUltimas').innerHTML = d.minhas.slice(0, 10).map(h => `<li class="item"><span class="pos" title="Nota">${h.nota ?? '–'}</span><span class="textos"><b>${esc(h.titulo)}</b><small>${quando(h.quando)}${h.dupla ? `, em dupla com ${esc(h.dupla)}` : ''}</small></span></li>`).join('');
+  $('#dlgPerfil').dataset.nome = nome; $('#dlgPerfil').showModal(); $('#dlgPerfil .dentro').scrollTop = 0;
+}
+$('#perfilMusicas').onclick = e => {
+  const c = e.target.closest('[data-perfil-cantar]')?.dataset.perfilCantar, m = catalogo.find(x => x.codigo === c); if (!m) return;
+  $('#dlgPerfil').close(); fila.unshift({ m, cantor: $('#dlgPerfil').dataset.nome }); tocarFila();
+};
 function ranking(lista = historico) {
   const por = {};
   for (const h of lista) {
@@ -1132,7 +1192,7 @@ function renderHist() {
   $('#ranking').innerHTML = rk.length ? rk.map((r, i) => `
     <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span>
       <button class="avatar-btn" data-foto="${esc(r.nome)}" title="Foto de ${esc(r.nome)}" aria-label="Foto de ${esc(r.nome)}">${avatar(r.nome)}</button>
-      <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small>
+      <span class="textos"><button class="nome-perfil" data-perfil="${esc(r.nome)}" aria-label="Ver o perfil de ${esc(r.nome)}">${esc(r.nome)} ›</button><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''}</small>
         ${(md => md.length ? `<button class="medalhas" data-medalhas="${esc(r.nome)}" aria-label="Ver as ${md.length} medalhas de ${esc(r.nome)}">${md.map(m => m.e).join(' ')}</button>` : '')(medalhas(r.nome))}</span>
       <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
@@ -1144,6 +1204,7 @@ function renderHist() {
   $('#limparHist').hidden = !historico.length;
 }
 $('#ranking').onclick = e => {
+  const pf = e.target.closest('[data-perfil]'); if (pf) return abrirPerfil(pf.dataset.perfil);
   const b = e.target.closest('[data-foto]'); if (b) return escolherFoto(b.dataset.foto);
   const m = e.target.closest('[data-medalhas]'); if (!m) return;
   folha(`Medalhas de ${m.dataset.medalhas}`, medalhas(m.dataset.medalhas).map(x => ({ rotulo: `${x.e} ${x.t}: ${x.d}`, fn: () => {} })));
