@@ -93,6 +93,16 @@
     .inicio-grade { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:32px; align-items:start; }
     .inicio-esq { position:sticky; top:84px; } .inicio-dir .campo-busca { margin-top:14px; }
   }
+  /* aba Músicas */
+  #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
+  .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
+  .letras button { min-width:34px; height:34px; border:0; border-radius:10px; background:var(--sup); font-weight:800; }
+  .letras button:hover { background:var(--mostarda); color:var(--escuro); }
+  .grupo-letra { margin:18px 0 8px; font-weight:800; font-size:1.5rem; color:var(--mostarda); scroll-margin-top:120px; }
+  .grade-generos { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .genero { display:flex; flex-direction:column; justify-content:flex-end; min-height:96px; padding:14px; border:0; border-radius:20px; color:rgba(29,22,6,.9); text-align:left; transition:transform .12s; }
+  .genero:hover { transform:translateY(-2px); } .genero b { font-weight:800; font-size:1.05rem; line-height:1.15; } .genero small { opacity:.75; }
+  .artista .disco { font-weight:800; font-size:1.2rem; }
   /* telas entrando */
   main > section:not([hidden]) { animation:entra .28s ease-out; }
   @keyframes entra { from { opacity:0; transform:translateY(10px); } }
@@ -156,7 +166,8 @@
   #barraBaixo { position:fixed; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:4; display:flex; justify-content:space-between; max-width:520px; margin:0 auto; padding:6px; border-radius:28px;
     background:rgba(21,58,51,.82); backdrop-filter:blur(16px) saturate(1.4); -webkit-backdrop-filter:blur(16px) saturate(1.4); box-shadow:0 14px 34px rgba(0,0,0,.4), inset 0 0 0 1px rgba(246,239,227,.08); }
   #barraLuz { position:absolute; top:6px; bottom:6px; left:0; width:0; border-radius:22px; background:var(--mostarda); transition:transform .35s cubic-bezier(.3,1.4,.5,1), width .35s cubic-bezier(.3,1.4,.5,1); pointer-events:none; }
-  #barraBaixo button { position:relative; z-index:1; flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; padding:7px 2px; border:0; border-radius:22px; background:none; color:var(--apagado); font-size:.74rem; font-weight:700; transition:color .2s; }
+  #barraBaixo button { position:relative; z-index:1; flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; padding:7px 0; border:0; border-radius:22px; background:none; color:var(--apagado); font-size:.7rem; font-weight:700; letter-spacing:-.01em; transition:color .2s; }
+  #barraBaixo { max-width:600px; }
   #barraBaixo button.ativo { color:var(--escuro); }
   #barraBaixo button.ativo .ic { stroke-width:2.4; }
   .selo { position:absolute; top:0; right:calc(50% - 26px); min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:var(--coral); color:#2a0d06; font-size:.72rem; font-weight:800; line-height:19px; }
@@ -176,6 +187,7 @@
   .passos li::before { content:counter(passo); grid-row:span 2; display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--mostarda); color:var(--escuro); font-weight:800; font-size:1.3rem; }
   .passos span { color:var(--apagado); font-size:.95rem; }
   .guia-busca { margin-bottom:6px; } #guiaBusca { padding-left:50px; background:var(--sup); }
+  #qMus { padding-left:50px; }
   #convite { position:fixed; left:12px; right:12px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:5; display:flex; align-items:center; gap:10px; max-width:560px; margin:0 auto; padding:10px 10px 10px 18px; border-radius:20px; background:var(--sup2); box-shadow:0 12px 30px rgba(0,0,0,.35); animation:subir .3s ease-out; }
   #convite span { flex:1; font-weight:600; font-size:.95rem; }
   #dlgAjuda details { border-bottom:1px solid var(--linha); }
@@ -235,7 +247,13 @@
   #ctlVoto { margin:14px 0; padding:16px; border-radius:18px; background:var(--mostarda); color:var(--escuro); }
   #ctlVoto h2 { margin:0 0 4px; font-size:1.3rem; }
   .estrelas { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
-  .estrelas button { flex:1; min-width:52px; min-height:52px; border:0; border-radius:14px; background:rgba(29,22,6,.12); color:var(--escuro); font-size:1.4rem; font-weight:800; }
+  .estrelas button { flex:1; display:grid; place-items:center; min-width:52px; min-height:58px; border:0; border-radius:14px; background:rgba(29,22,6,.12); color:var(--escuro); font-size:1.6rem; font-weight:800; line-height:1; transition:background .15s, transform .1s; }
+  .estrelas button small { font-size:.75rem; opacity:.7; }
+  .estrelas button:active { transform:scale(.9); }
+  .estrelas button.marcado { background:var(--escuro); color:var(--mostarda); }
+  .voto-ok { margin:10px 0 0; font-weight:800; }
+  #ctlVoto.pulou { animation:bate-voto .3s ease-out; }
+  @keyframes bate-voto { 40% { transform:scale(1.03); } }
   .botoes { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
   .botoes .botao:not(.forte) { background:var(--fundo); }
   .acao { display:flex; align-items:center; gap:14px; width:100%; min-height:56px; padding:0 14px; border:0; border-radius:16px; background:none; font-weight:700; text-align:left; }
@@ -384,6 +402,16 @@
     <ul class="lista" id="lista"></ul>
   </div></div></section>
 
+  <section id="musicas" hidden>
+    <h2>Músicas</h2>
+    <div class="campo-busca"><svg class="ic lupa" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="qMus" type="search" placeholder="Procurar nesta lista" autocomplete="off" aria-label="Procurar nesta lista"></div>
+    <div class="chips" id="modosMus" role="tablist" aria-label="Ver músicas por"></div>
+    <div id="voltarMus" hidden><button class="botao" id="voltarMusBtn">← Voltar</button> <b id="tituloMus"></b></div>
+    <div id="letrasMus" class="letras" hidden></div>
+    <div id="corpoMus"></div>
+  </section>
+
   <section id="fila" hidden>
     <h2>Modo festa</h2>
     <p class="dica" id="festaDica">O app sorteia quem canta e qual música, e soma os pontos de cada pessoa até o fim da festa.</p>
@@ -461,6 +489,7 @@
 
 <nav id="barraBaixo" aria-label="Telas"><span id="barraLuz" aria-hidden="true"></span>
   <button data-aba="catalogo" data-ir="inicio" class="ativo"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Início</button>
+  <button data-aba="musicas"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Músicas</button>
   <button data-aba="fila"><svg class="ic" aria-hidden="true"><use href="#i-queue"/></svg>Fila<b class="selo" id="nFila" hidden></b></button>
   <button data-aba="catalogo" data-ir="Favoritas"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Favoritas</button>
   <button data-aba="historico"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>Ranking</button>
@@ -597,7 +626,7 @@
     <input id="guiaBusca" type="search" placeholder="Procurar no guia: tom, fila, TV…" autocomplete="off" aria-label="Procurar no guia"></div>
   <p class="dica" id="guiaVazio" hidden>Nada no guia com essa palavra. Tente outra, como "nota" ou "música".</p>
   <details><summary>Cantar uma música</summary>
-    <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre.</p></details>
+    <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre. Na aba <b>Músicas</b> do menu, a lista fica separada por A–Z, artistas, gêneros, mais cantadas, novas e favoritas.</p></details>
   <details><summary>Fila de cantores</summary>
     <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Dá para salvar a fila como <b>playlist</b>.</p></details>
   <details><summary>Durante a música (palco)</summary>
@@ -1187,14 +1216,14 @@ $('#listaEspaco').onclick = async e => {
   if (!confirm(`Apagar "${m.titulo}" deste aparelho? Libera ${tamanho(m.audio.size)}. Isso não dá para desfazer (só restaurando um backup).`)) return;
   await loja('readwrite', s => s.delete(m.codigo)); await carregar(); avisar(`Música apagada. ${tamanho(m.audio.size)} liberados.`);
 };
-function linhaMusica(m, i) {
+function linhaMusica(m, i, rank) { // rank: mostra a posição e quantas vezes foi cantada
   const c = esc(m.codigo), fav = favs.has(m.codigo);
   return `<li class="item">
-    ${cat === TOP ? `<span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}</span>` : ''}
+    ${rank ? `<span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}</span>` : ''}
     <button class="principal" data-cantar="${c}" aria-label="Cantar ${esc(m.titulo)}">
       <span class="disco">${ic('play')}</span>
       <span class="textos"><b>${esc(m.titulo)}${nova(m) ? '<span class="etiqueta">nova</span>' : ''}</b>
-        <small>${esc(m.artista)}${cat === TOP ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small>${trechos.has(m.codigo) ? `<small class="trecho">“${esc(trechos.get(m.codigo))}”</small>` : ''}</span>
+        <small>${esc(m.artista)}${rank ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small>${trechos.has(m.codigo) ? `<small class="trecho">“${esc(trechos.get(m.codigo))}”</small>` : ''}</span>
     </button>
     <button class="mini" data-fav="${c}" aria-pressed="${fav}" title="${fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'}" aria-label="Favorita">${ic('heart')}</button>
     <button class="mini" data-fila="${c}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic('plus')}</button>
@@ -1209,7 +1238,7 @@ function vazio(qBruto) {
   return `Ainda não há músicas em ${esc(cat)}.<br><button class="botao" data-aba="adicionar">Adicionar música</button>`;
 }
 function render() {
-  renderHist(); renderCapas(); // depende do catálogo (botão "cantar de novo")
+  renderHist(); renderCapas(); renderMusicas(); // depende do catálogo (botão "cantar de novo")
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
   trechos = new Map();
   $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
@@ -1218,7 +1247,7 @@ function render() {
     .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
   if (cat === TOP) achadas = achadas.sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 30);
-  $('#lista').innerHTML = achadas.length ? achadas.map(linhaMusica).join('') : `<li class="vazio">${vazio(qBruto)}</li>`;
+  $('#lista').innerHTML = achadas.length ? achadas.map((m, i) => linhaMusica(m, i, cat === TOP)).join('') : `<li class="vazio">${vazio(qBruto)}</li>`;
 }
 $('#q').oninput = render;
 $('#q').onkeydown = e => { // digitou o número exato + Enter = canta na hora, como numa máquina de karaokê
@@ -1226,6 +1255,46 @@ $('#q').onkeydown = e => { // digitou o número exato + Enter = canta na hora, c
   if (e.key === 'Enter' && m) pedirCantor(m, 'cantar');
 };
 $('#chips').onclick = e => { if (e.target.dataset.cat) { cat = e.target.dataset.cat; render(); syncBarra(); } };
+// ---------- Aba Músicas: por A–Z, artista, gênero, mais cantadas, novas e favoritas ----------
+const MODOS_MUS = [['az','A–Z'],['artistas','Artistas'],['generos','Gêneros'],['top','Mais cantadas'],['novas','Novas'],['favs','Favoritas']];
+let modoMus = 'az', filtroMus = null; // filtroMus: { tipo: 'artista'|'genero', valor }
+const letraDe = t => { const l = semAcento(t).charAt(0).toUpperCase(); return /[A-Z]/.test(l) ? l : '#'; };
+const porTitulo = (a, b) => a.titulo.localeCompare(b.titulo, 'pt');
+function renderMusicas() {
+  const q = semAcento($('#qMus').value.trim()), passa = m => !q || combina(semAcento([m.codigo, m.titulo, m.artista, m.categoria].join(' ')), q);
+  $('#modosMus').innerHTML = MODOS_MUS.map(([k, r]) => `<button class="chip" role="tab" data-modo="${k}" aria-selected="${k === modoMus && !filtroMus}" aria-pressed="${k === modoMus}">${r}</button>`).join('');
+  $('#voltarMus').hidden = !filtroMus; $('#tituloMus').textContent = filtroMus?.valor || '';
+  $('#letrasMus').hidden = true;
+  const lista = (ms, rank) => ms.length ? `<ul class="lista">${ms.map((m, i) => linhaMusica(m, i, rank)).join('')}</ul>` : '<p class="vazio">Nenhuma música aqui ainda.</p>';
+  let html;
+  if (filtroMus) html = lista(catalogo.filter(m => (filtroMus.tipo === 'artista' ? m.artista : m.categoria) === filtroMus.valor && passa(m)).sort(porTitulo));
+  else if (modoMus === 'az') {
+    const grupos = new Map(); catalogo.filter(passa).sort(porTitulo).forEach(m => { const l = letraDe(m.titulo); grupos.set(l, [...(grupos.get(l) || []), m]); });
+    $('#letrasMus').hidden = grupos.size < 2;
+    $('#letrasMus').innerHTML = [...grupos.keys()].map(l => `<button data-ir-letra="${l}" aria-label="Ir para a letra ${l}">${l}</button>`).join('');
+    html = grupos.size ? [...grupos].map(([l, ms]) => `<h3 class="grupo-letra" id="letra-${l === '#' ? 'num' : l}">${l}</h3>${lista(ms)}`).join('') : lista([]);
+  } else if (modoMus === 'artistas') {
+    const cont = new Map(); catalogo.filter(passa).forEach(m => cont.set(m.artista, (cont.get(m.artista) || 0) + 1));
+    html = cont.size ? `<ul class="lista">${[...cont].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([a, n]) => `<li class="item artista"><button class="principal" data-artista="${esc(a)}">
+      <span class="disco">${esc(letraDe(a))}</span><span class="textos"><b>${esc(a)}</b><small>${n} música${n > 1 ? 's' : ''}</small></span></button></li>`).join('')}</ul>` : lista([]);
+  } else if (modoMus === 'generos') {
+    html = `<div class="grade-generos">${CATS.map((c, i) => { const n = catalogo.filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
+      return n ? `<button class="genero" data-genero="${esc(c)}" style="background:linear-gradient(145deg,${c1},${c2})"><b>${esc(c)}</b><small>${n} música${n > 1 ? 's' : ''}</small></button>` : ''; }).join('')}</div>`;
+  } else if (modoMus === 'top') html = lista(catalogo.filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), true);
+  else if (modoMus === 'novas') html = lista(catalogo.filter(m => nova(m) && passa(m)).sort((a, b) => b.criada - a.criada));
+  else html = lista(catalogo.filter(m => favs.has(m.codigo) && passa(m)).sort(porTitulo));
+  $('#corpoMus').innerHTML = html;
+}
+$('#modosMus').onclick = e => { const k = e.target.closest('[data-modo]')?.dataset.modo; if (k) { modoMus = k; filtroMus = null; renderMusicas(); } };
+$('#voltarMusBtn').onclick = () => { filtroMus = null; renderMusicas(); };
+$('#qMus').oninput = renderMusicas;
+$('#letrasMus').onclick = e => { const l = e.target.closest('[data-ir-letra]')?.dataset.irLetra; if (l) $(`#letra-${l === '#' ? 'num' : l}`)?.scrollIntoView({ behavior: 'smooth' }); };
+$('#corpoMus').onclick = e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.artista) { filtroMus = { tipo: 'artista', valor: d.artista }; renderMusicas(); return scrollTo(0, 0); }
+  if (d.genero) { filtroMus = { tipo: 'genero', valor: d.genero }; renderMusicas(); return scrollTo(0, 0); }
+  $('#lista').onclick(e); // tocar, fila, favorita e ⋯ funcionam igual à lista do início
+};
 $('#lista').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
@@ -2232,7 +2301,7 @@ function receberVoto(p) {
   } else {
     const media = Math.round(votos.reduce((s, x) => s + x, 0) / n * 10) / 10;
     $('#notaPublico').textContent = `Público: ${'★'.repeat(Math.round(media))}${'☆'.repeat(5 - Math.round(media))} ${String(media).replace('.', ',')} (${txtN})`;
-    const h = votacao.entradas[0]; if (h) { h.publico = media; salvarHist(); }
+    votacao.entradas.forEach(h => { if (h) h.publico = media; }); salvarHist();
   }
 }
 function fecharVotacao() {
@@ -2247,15 +2316,19 @@ $('#ctlReacoes').innerHTML = REACOES.map(e => `<button type="button" data-reacao
 $('#ctlReacoes').onclick = e => { const b = e.target.closest('[data-reacao]'); if (b) cmd({ tipo: 'reacao', emoji: b.dataset.reacao }); };
 function renderVoto() {
   const v = votoCel; $('#ctlVoto').hidden = !v; if (!v) return;
-  const opcoes = v.batalha ? v.nomes.map((n, i) => `<button type="button" data-voto="${i}">${esc(String(n))}</button>`)
-    : [1, 2, 3, 4, 5].map(i => `<button type="button" data-voto="${i}" aria-label="${i} estrela${i > 1 ? 's' : ''}">${i}★</button>`);
+  const e = v.escolhido; // a estrela tocada e as anteriores acendem; na batalha, o nome escolhido
+  const opcoes = v.batalha ? v.nomes.map((n, i) => `<button type="button" data-voto="${i}" aria-pressed="${e === i}" class="${e === i ? 'marcado' : ''}">${e === i ? '✓ ' : ''}${esc(String(n))}</button>`)
+    : [1, 2, 3, 4, 5].map(i => `<button type="button" data-voto="${i}" aria-pressed="${e === i}" class="${e != null && i <= e ? 'marcado' : ''}" aria-label="${i} estrela${i > 1 ? 's' : ''}">${e != null && i <= e ? '★' : '☆'}<small>${i}</small></button>`);
+  const feito = e == null ? '' : v.batalha ? `Você votou em ${esc(String(v.nomes[e]))}` : `Você deu ${e} estrela${e > 1 ? 's' : ''}`;
   $('#ctlVoto').innerHTML = `<h2>${v.batalha ? 'Quem cantou melhor?' : `Que nota você dá para ${esc(String(v.nomes[0]))}?`}</h2>
-    <small>${esc(String(v.titulo))}${v.escolhido != null ? '. Voto enviado! Toque de novo para trocar.' : ''}</small>
-    <div class="estrelas">${opcoes.join('')}</div>`;
+    <small>${esc(String(v.titulo))}</small>
+    <div class="estrelas">${opcoes.join('')}</div>
+    <p class="voto-ok" aria-live="polite">${feito ? `✓ ${feito}. Toque em outra para trocar.` : 'Toque para votar.'}</p>`;
 }
 $('#ctlVoto').onclick = e => {
   const b = e.target.closest('[data-voto]'); if (!b || !votoCel) return;
   votoCel.escolhido = +b.dataset.voto; cmd({ tipo: 'voto', id: votoCel.id, quem: meuId, valor: votoCel.escolhido }); renderVoto();
+  navigator.vibrate?.(30); $('#ctlVoto').classList.remove('pulou'); void $('#ctlVoto').offsetWidth; $('#ctlVoto').classList.add('pulou');
 };
 const cmd = p => enviar(canalCel, 'cmd', p);
 async function entrarControle(codigo) {
