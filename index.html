@@ -522,6 +522,8 @@
       <button class="botao" id="restaurarBtn">Restaurar backup</button>
     </div>
     <p class="dica" id="backupAuto"></p>
+    <h2>Pasta de músicas</h2>
+    <p class="dica" id="pastaMusicasInfo"></p>
     <h2>Espaço no aparelho</h2>
     <p class="dica" id="espacoResumo"></p>
     <ul class="lista" id="listaEspaco"></ul>
@@ -692,7 +694,8 @@
       <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li>
       <li>Na janela do controle, <b>Convidar pelo WhatsApp</b> manda o link pronto para o grupo da família.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
-    <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p></details>
+    <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p>
+      <p>Muitas músicas (por exemplo, uma pasta do Google Drive no Mac ou um HD externo)? No computador ligado na TV, em <b>+ Música</b>, use <b>Escolher a pasta das músicas</b>. O app lê os vídeos de lá sem copiar nada: as subpastas viram os gêneros e o nome do arquivo ("Artista - Título") vira a música. Música nova na pasta? Toque em <b>Atualizar lista</b>.</p></details>
   <details><summary>Ranking, medalhas e retrospectiva</summary>
     <p>Na aba <b>Ranking</b> ficam as maiores notas, as medalhas de cada pessoa (toque nelas para ver os nomes), o <b>perfil</b> de cada cantor (toque no nome: músicas que mais canta e o gráfico das notas), o histórico e a <b>retrospectiva</b> do mês ou do ano para mandar no grupo.</p></details>
   <details><summary>Backup e instalar o app</summary>
@@ -798,6 +801,7 @@ function avisar(msg, erro = false) {
   clearTimeout(tAviso); tAviso = setTimeout(() => a.className = erro ? 'erro' : '', 2800);
 }
 
+const generos = () => [...new Set([...CATS, ...daPasta.map(m => m.categoria)])];
 const CATS = ['Premium de Músicas','Sertanejo','Modão e Clássicos','Gospel','Gospel Premium','Forró e Piseiro','Pagode','Infantil','Internacional','Outros'];
 const TOP = 'Top 30', NOVAS = 'Novas', FAV = 'Favoritas';
 $('select[name=categoria]').innerHTML = $('#catLote').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
@@ -1317,19 +1321,19 @@ async function loja(modo, fn) {
 }
 
 // ---------- Catálogo ----------
-let catalogo = [...DEMOS];
+let catalogo = [...DEMOS], daPasta = []; // daPasta: músicas lidas da pasta do computador (só a lista; o vídeo é lido na hora de tocar)
 console.assert(medalhas('ana', [{ cantor: 'Ana', nota: 85 }, { cantor: 'Ana', nota: 100 }, { cantor: 'Ana', nota: 90, extra: 15 }, { cantor: 'Beto', nota: 100 }])
   .map(m => m.e).join('') === '🎤⭐💯🔥🎯' && medalhas('Cris', []).length === 0, 'medalhas');
 async function carregar() {
   render(); // mostra as demos já, mesmo se o banco local falhar
-  try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll())]; render(); }
-  catch (e) { console.warn('Banco local indisponível; só as demos aparecem.', e); }
+  try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll()), ...daPasta]; render(); }
+  catch (e) { console.warn('Banco local indisponível; só as demos e a pasta aparecem.', e); catalogo = [...DEMOS, ...daPasta]; render(); }
   renderPlaylists(); renderEspaco();
 }
 // ---------- Espaço: suas músicas da maior para a menor, com o uso de cada uma, para apagar o que ninguém canta ----------
 const tamanho = b => b >= 1e9 ? `${(b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB` : `${Math.max(0.1, b / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 async function renderEspaco() {
-  const minhas = catalogo.filter(m => m.audio).sort((a, b) => b.audio.size - a.audio.size);
+  const minhas = catalogo.filter(m => m.audio && !m.pasta).sort((a, b) => b.audio.size - a.audio.size);
   const total = minhas.reduce((t, m) => t + m.audio.size, 0);
   const est = await navigator.storage?.estimate?.().catch(() => null);
   $('#espacoResumo').textContent = !minhas.length ? 'Você ainda não adicionou músicas. As de demonstração não ocupam espaço.'
@@ -1371,17 +1375,21 @@ function vazio(qBruto) {
   if (cat === NOVAS) return 'Nenhuma música adicionada nos últimos 30 dias.<br><button class="botao" data-aba="adicionar">Adicionar música</button>';
   return `Ainda não há músicas em ${esc(cat)}.<br><button class="botao" data-aba="adicionar">Adicionar música</button>`;
 }
+let limiteLista = 200, chaveLista = ''; // com milhares de músicas, a lista mostra 200 por vez (a busca procura em todas)
 function render() {
-  renderHist(); renderCapas(); renderMusicas(); // depende do catálogo (botão "cantar de novo")
+  renderHist(); renderCapas(); if (!$('#musicas').hidden) renderMusicas(); // a aba Músicas só é montada quando está aberta
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
   trechos = new Map();
-  $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...CATS].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
+  $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...generos()].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
   let achadas = visiveis()
     .filter(m => cat === 'Todas' || (cat === TOP ? vezes[m.codigo] : cat === NOVAS ? nova(m) : cat === FAV ? favs.has(m.codigo) : m.categoria === cat))
     .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
   if (cat === TOP) achadas = achadas.sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 30);
-  $('#lista').innerHTML = achadas.length ? achadas.map((m, i) => linhaMusica(m, i, cat === TOP)).join('') : `<li class="vazio">${vazio(qBruto)}</li>`;
+  if (cat + '|' + q !== chaveLista) { chaveLista = cat + '|' + q; limiteLista = 200; }
+  const resto = achadas.length - limiteLista;
+  $('#lista').innerHTML = achadas.length ? achadas.slice(0, limiteLista).map((m, i) => linhaMusica(m, i, cat === TOP)).join('')
+    + (resto > 0 ? `<li class="vazio"><button class="botao" id="maisLista">Mostrar mais (${resto} músicas)</button></li>` : '') : `<li class="vazio">${vazio(qBruto)}</li>`;
 }
 $('#q').oninput = render;
 $('#q').onkeydown = e => { // digitou o número exato + Enter = canta na hora, como numa máquina de karaokê
@@ -1412,7 +1420,7 @@ function renderMusicas() {
     html = cont.size ? `<ul class="lista">${[...cont].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([a, n]) => `<li class="item artista"><button class="principal" data-artista="${esc(a)}">
       <span class="disco">${esc(letraDe(a))}</span><span class="textos"><b>${esc(a)}</b><small>${n} música${n > 1 ? 's' : ''}</small></span></button></li>`).join('')}</ul>` : lista([]);
   } else if (modoMus === 'generos') {
-    html = `<div class="grade-generos">${CATS.map((c, i) => { const n = visiveis().filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
+    html = `<div class="grade-generos">${generos().map((c, i) => { const n = visiveis().filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
       return n ? `<button class="genero" data-genero="${esc(c)}" style="background:linear-gradient(145deg,${c1},${c2})"><b>${esc(c)}</b><small>${n} música${n > 1 ? 's' : ''}</small></button>` : ''; }).join('')}</div>`;
   } else if (modoMus === 'top') html = lista(visiveis().filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), true);
   else if (modoMus === 'novas') html = lista(visiveis().filter(m => nova(m) && passa(m)).sort((a, b) => b.criada - a.criada));
@@ -1434,6 +1442,7 @@ $('#lista').onclick = async e => {
   const d = b.dataset;
   if (d.cat) { cat = d.cat; render(); return syncBarra(); }
   if (d.aba) return abrirAba(d.aba);
+  if (b.id === 'maisLista') { limiteLista += 500; return render(); }
   if (b.id === 'pedirBusca') { $('#formPedido').titulo.value = $('#q').value.trim(); return abrirAba('pedidos'); }
   const m = catalogo.find(x => x.codigo === (d.cantar || d.fila || d.fav || d.mais)); if (!m) return;
   if (d.fav) { favs.has(m.codigo) ? favs.delete(m.codigo) : favs.add(m.codigo); salvarFavs(); return render(); }
@@ -1442,14 +1451,15 @@ $('#lista').onclick = async e => {
   if (d.mais) folha(m.titulo, [
     { rotulo: m.melodia ? 'Regravar a melodia cantando' : 'Gravar a melodia cantando', icone: 'mic', fn: () => gravarMelodia(m) },
     { rotulo: m.letra?.length ? 'Remarcar a letra' : 'Marcar a letra tocando', icone: 'note', fn: () =>
-      abrirMarcar(m.audio, (m.letra || []).map(l => l.texto).join('\n'), async letra => {
-        await loja('readwrite', s => s.put({ ...m, letra })); await carregar(); avisar('Letra salva');
-      }) },
+      garantirAudio(m).then(audio => abrirMarcar(audio, (m.letra || []).map(l => l.texto).join('\n'), async letra => {
+        await salvarExtras(m, { letra }); await carregar(); avisar('Letra salva');
+      })).catch(() => avisar(`Não achei o arquivo de "${m.titulo}" na pasta.`, true)) },
+    ...(m.pasta ? [] : [ // músicas da pasta: o arquivo é seu e fica na pasta
     { rotulo: 'Baixar arquivo', icone: 'download', fn: () => baixarMusica(m) },
     { rotulo: 'Apagar do catálogo', icone: 'trash', perigo: true, fn: async () => {
       if (!confirm(`Apagar "${m.titulo}" do catálogo? Isso não dá para desfazer.`)) return;
       await loja('readwrite', s => s.delete(m.codigo)); await carregar(); avisar('Música apagada');
-    } },
+    } }]),
   ]);
 };
 
@@ -1571,7 +1581,7 @@ $('#form').onsubmit = async e => {
   const video = f.get('audio').type.startsWith('video');
   if (!letra.length && linhasDaLetra(f.get('lrc')).length) return avisar('A letra ainda não tem os tempos. Toque em Marcar a letra tocando.', true);
   if (!letra.length && !video) return avisar('Para áudio, é preciso a letra. Cole e toque em Marcar a letra tocando.', true);
-  const maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000));
+  const maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000 && n < 900000));
   await loja('readwrite', s => s.put({ codigo: String(maior + 1), titulo: f.get('titulo'), artista: f.get('artista') || 'Desconhecido', categoria: f.get('categoria'), criada: Date.now(), audio: f.get('audio'), letra }));
   const titulo = f.get('titulo').trim().toLowerCase();
   pedidos = pedidos.filter(p => p.titulo.toLowerCase() !== titulo); salvarPedidos();
@@ -1602,7 +1612,7 @@ $('#importarLote').onclick = async () => {
   const midias = arqs.filter(ehMidia);
   if (!midias.length) return avisar('Nenhum vídeo ou áudio entre os arquivos escolhidos.', true);
   avisar(`Importando ${midias.length} música${midias.length > 1 ? 's' : ''}…`);
-  let maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000)), novas = 0, repetidas = 0, semLetra = 0;
+  let maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000 && n < 900000)), novas = 0, repetidas = 0, semLetra = 0;
   const titulos = [];
   for (const a of midias) {
     const { titulo, artista } = nomeDoArquivo(a.name);
@@ -1683,6 +1693,82 @@ $('#backupAuto').onclick = async e => {
   if (e.target.id === 'ligarBackupAuto') ligarBackupAuto();
   if (e.target.id === 'desligarBackupAuto') { await cfg('readwrite', s => s.delete('pasta')); renderBackup(); avisar('Backup automático desligado'); }
 };
+// ---------- Pasta de músicas: o app lê os vídeos de uma pasta do computador (Drive no Mac, HD externo), sem copiar nada ----------
+const pastaMusicas = () => podePasta() ? cfg('readonly', s => s.get('pastaMusicas')).catch(() => null) : Promise.resolve(null);
+const codigosPasta = ler('codigosPasta', {}); // caminho do arquivo -> [código, quando apareceu]: favoritas, Top 30 e histórico não se perdem
+function generoDaPasta(nome) { // "Forro" -> "Forró e Piseiro"; nome desconhecido vira um gênero novo
+  const n = semAcento(nome);
+  return CATS.find(c => semAcento(c) === n) || CATS.find(c => semAcento(c).split(' ')[0] === n) || nome.trim() || 'Outros';
+}
+console.assert(generoDaPasta('Forro') === 'Forró e Piseiro' && generoDaPasta('gospel') === 'Gospel' && generoDaPasta('MODÃO') === 'Modão e Clássicos' && generoDaPasta('Samba') === 'Samba', 'generoDaPasta');
+const nomeDaPasta = n => nomeDoArquivo(n.replace(/^\d+\s*-\s*/, '')); // "1234 - Artista - Título.mp4": o número da frente é ignorado
+console.assert(JSON.stringify(nomeDaPasta('1234 - Chitãozinho - Evidências.mp4')) === '{"artista":"Chitãozinho","titulo":"Evidências"}', 'nomeDaPasta');
+async function lerPastaMusicas(pasta) {
+  const achadas = [], lrcs = {};
+  async function andar(dir, caminho, genero) {
+    for await (const h of dir.values()) {
+      const c = caminho + h.name;
+      if (h.kind === 'directory') await andar(h, c + '/', genero ?? generoDaPasta(h.name)); // a subpasta de cima vira o gênero
+      else if (/\.lrc$/i.test(h.name)) lrcs[c.replace(/\.lrc$/i, '').toLowerCase()] = h;
+      else if (ehMidia({ type: '', name: h.name })) achadas.push({ h, c, genero: genero ?? 'Outros' });
+    }
+  }
+  await andar(pasta, '', null);
+  const primeiraVez = !Object.keys(codigosPasta).length, extras = (await cfg('readonly', s => s.get('extrasPasta')).catch(() => null)) || {};
+  let maior = Math.max(900000, ...Object.values(codigosPasta).map(([c]) => +c));
+  const ms = [];
+  for (const { h, c, genero } of achadas) {
+    codigosPasta[c] ??= [String(++maior), primeiraVez ? 0 : Date.now()]; // na primeira leitura nada conta como "nova"
+    const lrc = lrcs[c.replace(/\.[^.]+$/, '').toLowerCase()];
+    const letra = lrc ? parseLRC(await (await lrc.getFile()).text()) : [];
+    ms.push({ codigo: codigosPasta[c][0], ...nomeDaPasta(h.name), categoria: genero, criada: codigosPasta[c][1], pasta: true, caminho: c, arquivo: h, letra, ...extras[c] });
+  }
+  gravar('codigosPasta', codigosPasta);
+  return ms;
+}
+const garantirAudio = async m => { if (m.pasta) m.audio = await m.arquivo.getFile(); return m.audio; }; // lê o vídeo da pasta só na hora de usar
+async function salvarExtras(m, campos) { // letra marcada e melodia gravada: no banco do app, ou ligadas ao caminho do arquivo da pasta
+  if (!m.pasta) return loja('readwrite', s => s.put({ ...m, ...campos }));
+  const ex = (await cfg('readonly', s => s.get('extrasPasta'))) || {};
+  ex[m.caminho] = { ...ex[m.caminho], ...campos }; Object.assign(m, campos);
+  await cfg('readwrite', s => s.put(ex, 'extrasPasta')); // nunca guardar o arquivo aqui: copiaria o vídeo
+}
+async function renderPastaMusicas() {
+  const p = await pastaMusicas(), n = daPasta.length;
+  $('#pastaMusicasInfo').innerHTML = !podePasta()
+    ? 'Para ler as músicas de uma pasta do computador (por exemplo, a do Google Drive no Mac ou um HD externo), abra o Cantoria no Chrome ou no Edge do computador.'
+    : p ? `${n} música${n === 1 ? '' : 's'} da pasta "${esc(p.name)}". As subpastas viram os gêneros. <button class="botao" id="atualizarPasta">Atualizar lista</button> <button class="botao" id="desligarPasta">Desligar</button>`
+      : 'Escolha a pasta onde estão os vídeos, por exemplo a do Google Drive no Mac ou um HD externo. O app lê as músicas de lá, sem copiar nada. As subpastas viram os gêneros e o nome do arquivo ("Artista - Título") vira a música. <button class="botao forte" id="escolherPasta">Escolher a pasta das músicas</button>';
+}
+async function usarPasta(pasta, contar) {
+  avisar('Lendo a pasta de músicas…');
+  try { daPasta = await lerPastaMusicas(pasta); }
+  catch (e) { console.warn('Pasta de músicas', e); daPasta = []; avisar('Não consegui ler a pasta de músicas. Escolha de novo em + Música.', true); }
+  await carregar(); await renderPastaMusicas();
+  $('select[name=categoria]').innerHTML = $('#catLote').innerHTML = generos().map(c => `<option>${esc(c)}</option>`).join('');
+  if (contar) avisar(`${daPasta.length} música${daPasta.length === 1 ? '' : 's'} na pasta "${pasta.name}".`);
+}
+const liberarPasta = async p => await p.queryPermission({ mode: 'read' }) === 'granted' || await p.requestPermission({ mode: 'read' }) === 'granted';
+$('#pastaMusicasInfo').onclick = async e => {
+  if (e.target.id === 'escolherPasta') {
+    let p; try { p = await showDirectoryPicker({ id: 'cantoria-musicas', mode: 'read' }); } catch { return; } // cancelou
+    await cfg('readwrite', s => s.put(p, 'pastaMusicas')); usarPasta(p, true);
+  }
+  if (e.target.id === 'atualizarPasta') { const p = await pastaMusicas(); if (p && await liberarPasta(p)) usarPasta(p, true); }
+  if (e.target.id === 'desligarPasta') {
+    await cfg('readwrite', s => s.delete('pastaMusicas')); daPasta = []; await carregar(); renderPastaMusicas();
+    avisar('Pasta de músicas desligada. Favoritas e histórico continuam guardados.');
+  }
+};
+async function abrirPastaMusicas() { // roda ao abrir o app
+  renderPastaMusicas();
+  const p = await pastaMusicas(); if (!p) return;
+  if (await p.queryPermission({ mode: 'read' }) === 'granted') return usarPasta(p);
+  folha(`Liberar a pasta de músicas "${p.name}"?`, [ // o navegador pede um toque antes de liberar a pasta de novo
+    { rotulo: 'Sim, liberar', icone: 'note', fn: async () => { if (await p.requestPermission({ mode: 'read' }) === 'granted') usarPasta(p, true); } },
+    { rotulo: 'Agora não', icone: 'close', fn: () => {} },
+  ]);
+}
 async function backupAutomatico() { // roda ao abrir o app
   renderBackup();
   const pasta = await pastaBackup(), ultimo = ler('ultimoBackup', 0);
@@ -1986,6 +2072,10 @@ async function tocarFila() {
   const saida = await cadeia();
   const item = fila.shift(); renderFila();
   if (!item) return fecharPalco();
+  if (item.m.pasta) try { await garantirAudio(item.m); } catch {
+    avisar(`Não achei o arquivo de "${item.m.titulo}" na pasta. Toque em Atualizar lista, em + Música.`, true);
+    return fila.length ? tocarFila() : fecharPalco();
+  }
   cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#player').hidden = true;
@@ -2246,7 +2336,7 @@ function terminar() {
   if (amostras) {
     const melodia = paraNotas(amostras);
     if (melodia.length < 5) avisar('Não deu para ouvir a melodia. Cante mais perto do microfone e grave de novo.', true);
-    else loja('readwrite', s => s.put({ ...item.m, melodia })).then(carregar).then(() => avisar(`Melodia gravada com ${melodia.length} notas. Agora a nota compara com ela.`));
+    else salvarExtras(item.m, { melodia }).then(carregar).then(() => avisar(`Melodia gravada com ${melodia.length} notas. Agora a nota compara com ela.`));
     atual = null;
     return fila.length ? tocarFila() : fecharPalco();
   }
@@ -2552,7 +2642,8 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   if (p.tipo === 'pedirEstado') {
     celulares++; $('#ctlConectados').textContent = plural(celulares);
     avisar('Um celular entrou como controle');
-    enviar(canalTV, 'catalogo', { musicas: visiveis().map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista })) });
+    const lista = visiveis().map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista }));
+    for (let k = 0; k === 0 || k < lista.length; k += 400) enviar(canalTV, 'catalogo', { musicas: lista.slice(k, k + 400), parte: k }); // em partes: o Supabase grátis aceita até 256 KB por mensagem
   } else if (p.tipo === 'fila') {
     const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return;
     const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
@@ -2642,7 +2733,7 @@ async function entrarControle(codigo) {
   try {
     const c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'estado' }, ({ payload }) => { estadoCel = payload; clearTimeout(timerTV); renderControle(''); })
-     .on('broadcast', { event: 'catalogo' }, ({ payload }) => { catalogoCel = Array.isArray(payload?.musicas) ? payload.musicas : []; clearTimeout(timerTV); renderControle(''); })
+     .on('broadcast', { event: 'catalogo' }, ({ payload }) => { const ms = Array.isArray(payload?.musicas) ? payload.musicas : []; catalogoCel = payload?.parte > 0 ? catalogoCel.concat(ms) : ms; clearTimeout(timerTV); renderControle(''); })
      .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); })
      .on('broadcast', { event: 'votacao' }, ({ payload }) => { if (payload?.id && Array.isArray(payload.nomes)) { votoCel = { ...payload, escolhido: null }; renderVoto(); navigator.vibrate?.(80); } })
      .on('broadcast', { event: 'fimVotacao' }, ({ payload }) => { if (votoCel?.id === payload?.id) { votoCel = null; renderVoto(); } });
@@ -2717,7 +2808,8 @@ const codigoUrl = new URLSearchParams(location.search).get('controle');
 if (codigoUrl) entrarControle(codigoUrl);
 
 carregar(); renderFila(); renderPedidos(); aplicarTema(); aplicarCrianca();
-setTimeout(backupAutomatico, 1500); // depois de o app abrir, para não atrasar a primeira tela
+abrirPastaMusicas();
+setTimeout(() => { if (!$('#dlgFolha').open) backupAutomatico(); }, 1500); // depois de o app abrir; não cobre o pedido da pasta
 setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // QR fixo: a TV já fica esperando os celulares
 </script>
 </body>
