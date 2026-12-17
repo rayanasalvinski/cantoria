@@ -787,7 +787,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const ler = (chave, padrao) => { try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; } };
-const gravar = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch {} };
+let avisouCheio = false;
+const gravar = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) {
+  console.warn('Não salvou', chave, e);
+  if (!avisouCheio) { avisouCheio = true; setTimeout(() => avisar('Não consegui salvar: o armazenamento deste aparelho está cheio. Faça um backup e apague músicas que ninguém canta em + Música, Espaço no aparelho.', true), 0); }
+} };
 let tAviso;
 function avisar(msg, erro = false) {
   const a = $('#aviso'); a.textContent = msg; a.className = 'ver' + (erro ? ' erro' : '');
@@ -1819,12 +1823,20 @@ const tomAtual = () => (atual && tons[atual.item.m.codigo]) || 0;
 const freq = n => { const [, l, o] = n.match(/([A-G]#?)(\d)/); return 440 * 2 ** (('C C#D D#E F F#G G#A A#B '.indexOf(l.padEnd(2)) / 2 - 9) / 12 + (o - 4)); };
 
 // letra acendendo palavra por palavra: o tempo da linha é dividido pelas palavras, pelo tamanho de cada uma
-function palavrasAcesas(texto, p) {
-  const ps = String(texto || '').split(/\s+/).filter(Boolean); if (!ps.length) return '♪';
+function qsPalavras(texto, p) { // quanto (0–100) de cada palavra já acendeu
+  const ps = String(texto || '').split(/\s+/).filter(Boolean);
   const total = ps.reduce((s, w) => s + w.length + 1, 0); let ini = 0;
   return ps.map(w => { const a = ini / total * 100, b = (ini += w.length + 1) / total * 100;
-    const q = Math.max(0, Math.min(100, (p - a) / (b - a) * 100));
-    return `<span class="pal${q > 0 && q < 100 ? ' viva' : ''}" style="--q:${q.toFixed(0)}%">${esc(w)}</span>`; }).join(' ');
+    return { w, q: Math.max(0, Math.min(100, (p - a) / (b - a) * 100)) }; });
+}
+const classePal = q => `pal${q > 0 && q < 100 ? ' viva' : ''}`;
+function palavrasAcesas(texto, p) {
+  const ps = qsPalavras(texto, p); if (!ps.length) return '♪';
+  return ps.map(({ w, q }) => `<span class="${classePal(q)}" style="--q:${q.toFixed(0)}%">${esc(w)}</span>`).join(' ');
+}
+function avancarPalavras(spans, texto, p) { // sem refazer o HTML: só muda o colorido de cada palavra
+  qsPalavras(texto, p).forEach(({ q }, k) => { const el = spans[k]; if (!el) return;
+    el.style.setProperty('--q', q.toFixed(0) + '%'); const c = classePal(q); if (el.className !== c) el.className = c; });
 }
 console.assert(palavrasAcesas('ab cd', 50).includes('--q:100%') && palavrasAcesas('ab cd', 50).includes('--q:0%') && palavrasAcesas('', 10) === '♪', 'palavrasAcesas');
 function tocadorDemo(m, saida) { // sintetiza a melodia e gera a letra com os tempos
@@ -2000,7 +2012,7 @@ async function tocarFila() {
   $('#desafioPalco').hidden = !item.desafio; $('#desafioPalco').textContent = item.desafio ? `Desafio: ${item.desafio}` : '';
   aplicarTom(tomAtual());
   cancelAnimationFrame(loop);
-  let luz = 0.15, n = 0;
+  let luz = 0.15, n = 0, mostrada, spans = [];
   (function quadro() {
     const e = atual?.ensaio;
     if (e && tocador.tempo() >= e.ate) { tocador.irPara(Math.max(0, e.de - 1)); e.vezes++; } // volta 1 s antes da linha
@@ -2008,8 +2020,12 @@ async function tocarFila() {
     const i = L.findLastIndex(l => l.t <= t);
     const fim = (L[i + 1]?.t ?? tocador.duracao);
     const p = i < 0 ? 0 : Math.min(100, (t - L[i].t) / Math.max(0.5, Math.min((fim - L[i].t) * 0.9, 8)) * 100);
-    $('#letra').innerHTML = (i < 0 ? '<div class="linha espera">Prepare a voz…</div>' : `<div class="linha atual">${palavrasAcesas(L[i].texto, p)}</div>`)
-      + (L[i + 1] ? `<div class="linha prox">${esc(L[i + 1].texto)}</div>` : '');
+    if (i !== mostrada) { // a linha mudou: monta o HTML uma vez só
+      mostrada = i;
+      $('#letra').innerHTML = (i < 0 ? '<div class="linha espera">Prepare a voz…</div>' : `<div class="linha atual">${palavrasAcesas(L[i].texto, p)}</div>`)
+        + (L[i + 1] ? `<div class="linha prox">${esc(L[i + 1].texto)}</div>` : '');
+      spans = [...$('#letra').querySelectorAll('.pal')];
+    } else if (i >= 0) avancarPalavras(spans, L[i].texto, p);
     $('#prog').style.width = Math.min(100, t / tocador.duracao * 100) + '%';
     const v = volumeMic();
     luz = luz * 0.85 + (mic ? Math.min(1, v * 9) : 0.15) * 0.15; // o holofote acompanha a voz
