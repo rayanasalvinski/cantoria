@@ -1707,6 +1707,7 @@ async function lerPastaMusicas(pasta) {
   const achadas = [], lrcs = {};
   async function andar(dir, caminho, genero) {
     for await (const h of dir.values()) {
+      if (h.name.startsWith('.')) continue; // HD externo: o Mac cria um "._Música.mp4" oculto para cada vídeo
       const c = caminho + h.name;
       if (h.kind === 'directory') await andar(h, c + '/', genero ?? generoDaPasta(h.name)); // a subpasta de cima vira o gênero
       else if (/\.lrc$/i.test(h.name)) lrcs[c.replace(/\.lrc$/i, '').toLowerCase()] = h;
