@@ -372,6 +372,12 @@
   #palco.so-video .palco-centro { position:absolute; inset:0; z-index:0; padding:0; background:#000; }
   #palco.so-video #player { width:100%; max-width:none; height:100%; border-radius:0; }
   @media (min-aspect-ratio:3/2) and (max-aspect-ratio:2/1) { #palco.so-video.esticar #player { object-fit:fill; } } /* vídeo 4:3 em tela larga: preenche em vez de deixar faixas pretas dos lados */
+  /* duelo num vídeo com a letra na imagem: o vídeo ganha a cor de quem está na vez (o branco da letra vira amarelo ou coral) */
+  #tinta { position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; background:var(--mostarda); transition:background .6s; }
+  #tinta.vez-b { background:var(--coral); }
+  #vezDuelo { position:absolute; top:88px; left:20px; z-index:4; margin:0; padding:.4em 1em; border-radius:999px; background:var(--mostarda); color:var(--escuro); font-weight:800; font-size:clamp(1.2rem,3vw,2.4rem); pointer-events:none; }
+  #vezDuelo.vez-b { background:var(--coral); color:#2a0d06; }
+  body.tv #vezDuelo { top:3vh; left:3vh; font-size:5vh; }
   #palco.so-video .palco-topo, #palco.so-video .dock { z-index:1; transition:opacity .35s; }
   #palco.so-video .palco-topo { padding-bottom:50px; background:linear-gradient(rgba(5,18,16,.85), transparent); }
   #palco.so-video .dock { max-width:none; padding-top:60px; background:linear-gradient(transparent, rgba(5,18,16,.9)); }
@@ -655,10 +661,12 @@
   </div>
   <div class="palco-centro">
     <video id="player" playsinline hidden></video>
+    <div id="tinta" hidden></div>
     <div id="letra" aria-live="off"></div>
   </div>
   <div id="contagem" hidden aria-live="assertive"></div>
   <p id="aSeguir" hidden></p>
+  <p id="vezDuelo" hidden aria-live="polite"></p>
   <div class="dock">
     <div id="barra"><div id="prog"></div></div>
     <div class="controles">
@@ -2339,6 +2347,7 @@ $('#mic').onclick = async () => {
 };
 
 // ---------- Palco ----------
+const VEZ_DUELO = 30; // segundos de cada vez no duelo de vídeos com a letra na imagem
 var subindo = null; // saiu da fila e ainda não começou (carregando ou na contagem 3-2-1); var: a fila é salva antes desta linha, ao abrir
 let atual = null, loop = 0, pausado = false, timerNota;
 // com a janela do app escondida o navegador pausa os quadros; aí o laço segue por tempo, para a fila e a TV não pararem
@@ -2398,6 +2407,7 @@ async function tocarFila() {
   pararLaco(); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#player').hidden = true; $('#palco').classList.remove('so-video'); $('#aSeguir').hidden = true; $('#aSeguir').textContent = '';
+  $('#tinta').hidden = $('#vezDuelo').hidden = true;
   $('#pTitulo').textContent = item.m.titulo;
   $('#pQuem').textContent = ehBatalha(item) ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor2 ? quem(item) : item.cantor || 'você'}`;
   $('#duelo').hidden = !ehBatalha(item); $('#letra').classList.remove('vez-b');
@@ -2411,7 +2421,8 @@ async function tocarFila() {
   const tocador = item.m.demo ? tocadorDemo(item.m, saida) : tocadorArquivo(item.m, saida);
   setTimeout(() => { const d = Math.round(tocador.duracao); if (d > 5 && isFinite(d) && duracoes[item.m.codigo] !== d) { duracoes[item.m.codigo] = d; gravar('duracoes', duracoes); } }, 3000);
   const semLetra = !tocador.letra.length; // vídeo com a letra já na imagem
-  if (semLetra) tocador.letra = [{ t: 0, texto: '♪' }];
+  if (semLetra) tocador.letra = ehBatalha(item) ? Array.from({ length: 60 }, (_, j) => ({ t: j * VEZ_DUELO, texto: '♪' })) : [{ t: 0, texto: '♪' }]; // duelo: a vez troca por tempo (60 trechos cobrem 30 minutos)
+  $('#tinta').hidden = $('#vezDuelo').hidden = !(semLetra && ehBatalha(item));
   $('#letra').hidden = semLetra;
   $('#palco').classList.toggle('so-video', semLetra && !$('#player').hidden); acordarPalco(); aplicarZoom(item.m.zoom);
   const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
@@ -2467,6 +2478,11 @@ async function tocarFila() {
         const el = $(lado ? '#ladoB' : '#ladoA'), r = calcNota(placar.filter((_, j) => dono[j] === lado));
         el.textContent = `${nome} ${r.nota ?? '–'}`; el.classList.toggle('vez', vez === lado);
       });
+      if (semLetra) { // avisa 3 s antes de a vez passar
+        const nomes = [item.cantor, item.cantor2], ja = L[i + 1] && L[i + 1].t - t <= 3, txt = ja ? `Já já: ${nomes[1 - vez]}` : `🎤 ${nomes[vez]}`;
+        $('#tinta').classList.toggle('vez-b', vez === 1); $('#vezDuelo').classList.toggle('vez-b', vez === 1);
+        if ($('#vezDuelo').textContent !== txt) $('#vezDuelo').textContent = txt;
+      }
     }
     if (t >= tocador.duracao + 0.5) return terminar();
     seguirLaco(quadro);
@@ -2660,7 +2676,7 @@ function pararContagem() {
 $('#notaSeguir').onclick = () => { clearInterval(timerNota); seguirDepoisDaNota(); };
 $('#notaFicar').onclick = pararContagem;
 function terminar() {
-  pararLaco(); $('#aSeguir').hidden = true; $('#aSeguir').textContent = '';
+  pararLaco(); $('#aSeguir').hidden = true; $('#aSeguir').textContent = ''; $('#tinta').hidden = $('#vezDuelo').hidden = true;
   const { item, tocador, placar, amostras } = atual; tocador.parar();
   pararGravacao().then(arq => {
     if (!arq) return;
