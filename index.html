@@ -1644,15 +1644,28 @@ const fila = [];
 const VALE_FILA = 12 * 36e5; // depois de 12 h é outra festa
 const filaLida = ler('filaSalva', { quando: 0, itens: [] });
 let filaAntes = Date.now() - filaLida.quando < VALE_FILA ? filaLida.itens : []; // espera a resposta; enquanto isso continua salva
+// duas janelas do app no mesmo navegador dividem a fila salva e o código do QR: só uma cuida deles, a primeira que abriu
+const OUTRA_JANELA = 'O Cantoria já está aberto em outra janela. Use aquela: a fila e os celulares ficam nela. Para usar esta, feche a outra.';
+let comigo = navigator.locks ? null : true; // null: ainda não perguntou; false: a outra janela está com a fila
+const cuidarDaFila = () => comigo ? Promise.resolve(true) : new Promise(ok => {
+  navigator.locks.request('cantoria', { ifAvailable: true }, vez => {
+    if (!vez) { ok(comigo ||= false); return; }
+    const antesEraOutra = comigo === false; comigo = true; ok(true);
+    if (antesEraOutra) { filaAntes = ler('filaSalva', { itens: [] }).itens; oferecerFila(); } // a outra fechou: oferece a fila que ficou lá
+    return new Promise(() => {}); // fica com esta janela até ela fechar
+  }).catch(e => { console.warn(e); ok(comigo = true); });
+});
 function salvarFila() {
+  if (!$('#controle').hidden) return; // num celular não há fila para guardar
+  if (!comigo) { cuidarDaFila().then(sim => sim && salvarFila()); return; }
   const noPalco = subindo || atual?.item; // a música interrompida (ou ainda na contagem) volta para o começo da fila
   const itens = [...(noPalco ? [noPalco] : []), ...fila].filter(f => !f.gravar).map(({ m, ...resto }) => ({ codigo: m.codigo, titulo: m.titulo, ...resto }));
   if (itens.length || filaAntes.length || ler('filaSalva', null)?.itens.length) gravar('filaSalva', { quando: itens.length ? Date.now() : filaLida.quando, itens: [...filaAntes, ...itens] });
 }
 const acharDaFila = itens => itens.map(({ codigo, titulo, ...resto }) => ({ m: catalogo.find(m => m.codigo === codigo), ...resto })).filter(f => f.m);
 async function oferecerFila() { // chamada quando o catálogo (e a pasta de músicas, se houver) já carregou
-  await catalogoPronto;
-  const achadas = acharDaFila(filaAntes); if (codigoUrl || !achadas.length) return;
+  await catalogoPronto; if (codigoUrl || !await cuidarDaFila()) return;
+  const achadas = acharDaFila(filaAntes); if (!achadas.length) return;
   $('#convite').hidden = true;
   $('#filaAntesTexto').textContent = `Continuar a fila de antes? ${achadas.length} música${achadas.length > 1 ? 's' : ''}, começando por ${quem(achadas[0])}, com ${achadas[0].m.titulo}.`;
   $('#filaAntes').hidden = false;
@@ -2881,10 +2894,11 @@ async function supabaseCliente() { // só baixa a biblioteca quando alguém usa 
   if (!supa) { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); supa = createClient(SUPA_URL, SUPA_CHAVE); }
   return supa;
 }
-function assinar(canal) {
+function assinar(canal, aoVoltar) { // aoVoltar: a conexão caiu e a biblioteca religou sozinha
+  let ligou = false;
   return new Promise((ok, erro) => {
     const t = setTimeout(() => erro(new Error('tempo esgotado')), 12000);
-    canal.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); ok(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); erro(new Error(st)); } });
+    canal.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); if (ligou) aoVoltar(); ligou = true; ok(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); erro(new Error(st)); } });
   });
 }
 const enviar = (canal, event, payload) => canal?.send({ type: 'broadcast', event, payload });
@@ -2920,13 +2934,14 @@ let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
 const novoCodigo = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETRAS[b % LETRAS.length]).join('');
 let ligandoTV = null; // dois pedidos ao mesmo tempo (abrir a TV e tocar no QR) usam a mesma ligação
 const ligarControle = () => ligandoTV ??= (async () => {
+  if (!await cuidarDaFila()) return avisar(OUTRA_JANELA, true); // senão cada pedido entraria nas duas filas
   if (!ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6)); // o código não muda: ao reabrir o app, os celulares e o QR impresso continuam valendo
   codigoTV = ler('codigoCasa', '');
   let c;
   try {
     c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
-    await assinar(c); canalTV = c; celulares = 0; enviar(c, 'voltei', {}); // quem já estava com o celular aberto se apresenta de novo
+    await assinar(c, enviarEstado); canalTV = c; celulares = 0; enviar(c, 'voltei', {}); // quem já estava com o celular aberto se apresenta de novo
   } catch (e) {
     console.warn(e); codigoTV = '';
     if (c) await supa.removeChannel(c); // sem isto, a próxima tentativa receberia este mesmo canal quebrado
@@ -2968,6 +2983,7 @@ document.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => abrirContr
 // QR da casa: o código não muda, então dá para imprimir e colar na parede
 async function qrDaParede(trocar) {
   const janela = open('', '_blank'); // abre já, ainda no toque, para o navegador não bloquear
+  if (!await cuidarDaFila()) { janela?.close(); return avisar(OUTRA_JANELA, true); }
   if (trocar || !ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6));
   if (canalTV && codigoTV !== ler('codigoCasa', '')) await desligarControle(); // celulares no código antigo saem
   await abrirControleTV({ mostrar: false });
@@ -3008,8 +3024,7 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   if (comandos.length >= 10 || !p || typeof p !== 'object') return; comandos.push(agora);
   if (['pausa', 'proxima', 'tom', 'comecar'].includes(p.tipo) && !controleLivre()) return enviarEstado(); // celular com a tela antiga: esconde os botões
   if (p.tipo === 'pedirEstado') {
-    celulares++; $('#ctlConectados').textContent = plural(celulares);
-    avisar('Um celular entrou como controle');
+    if (!p.denovo) { celulares++; $('#ctlConectados').textContent = plural(celulares); avisar('Um celular entrou como controle'); }
     if (!p.temCatalogo) enviarCatalogo();
   } else if (p.tipo === 'fila') {
     const m = visiveis().find(x => x.codigo === String(p.codigo));
@@ -3102,6 +3117,8 @@ $('#ctlVoto').onclick = e => {
   navigator.vibrate?.(30); $('#ctlVoto').classList.remove('pulou'); void $('#ctlVoto').offsetWidth; $('#ctlVoto').classList.add('pulou');
 };
 const cmd = p => enviar(canalCel, 'cmd', p);
+const atualizarCel = () => cmd({ tipo: 'pedirEstado', temCatalogo: catalogoCel.length > 0, denovo: true }); // o que a TV mandou com o celular bloqueado se perdeu
+document.addEventListener('visibilitychange', () => { if (!document.hidden && canalCel) atualizarCel(); });
 let catCel = 'Todas', livreCel = false, trocando = null, chegando = []; // trocando: o pedido da fila que vai ganhar outra música
 const meusPedidos = ler('meusPedidos', []); // ids dos pedidos feitos neste celular
 const musicaCel = m => ({ codigo: String(m?.codigo ?? ''), titulo: String(m?.titulo ?? ''), artista: String(m?.artista ?? ''), categoria: String(m?.categoria ?? 'Outros'), vezes: +m?.vezes || 0, nova: !!m?.nova });
@@ -3125,7 +3142,7 @@ async function entrarControle(codigo) {
      .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); })
      .on('broadcast', { event: 'votacao' }, ({ payload }) => { if (payload?.id && Array.isArray(payload.nomes)) { votoCel = { ...payload, escolhido: null }; renderVoto(); navigator.vibrate?.(80); } })
      .on('broadcast', { event: 'fimVotacao' }, ({ payload }) => { if (votoCel?.id === payload?.id) { votoCel = null; renderVoto(); } });
-    await assinar(c); canalCel = c;
+    await assinar(c, atualizarCel); canalCel = c;
     cmd({ tipo: 'pedirEstado' });
     timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira se o Cantoria está aberto na TV e se o código está certo.`), 6000);
   } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); if (c) await supa.removeChannel(c); }
@@ -3225,7 +3242,8 @@ const catalogoPronto = carregar(); renderFila(); renderPedidos(); aplicarTema();
 abrirPastaMusicas();
 const tentarBackup = () => $('#dlgFolha').open ? $('#dlgFolha').addEventListener('close', () => setTimeout(tentarBackup, 1500), { once: true }) : backupAutomatico();
 setTimeout(tentarBackup, 1500); // depois de o app abrir; se a pasta estiver pedindo permissão, espera a resposta
-setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // quem já usou o QR: o app fica esperando os celulares
+setTimeout(async () => { if (!codigoUrl && !await cuidarDaFila()) avisar(OUTRA_JANELA, true); }, 1000);
+setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl && comigo) abrirControleTV({ mostrar: false }); }, 2000); // quem já usou o QR: o app fica esperando os celulares
 </script>
 </body>
 </html>
