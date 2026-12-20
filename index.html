@@ -829,6 +829,8 @@
   <p class="dica" id="ctlTomVal"></p>
   <p><button class="botao" id="ctlComecar" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Começar a fila</button></p>
   <label>Quem vai cantar <input id="ctlNome" autocomplete="off" placeholder="Seu nome"></label>
+  <label class="troca"><input type="checkbox" id="ctlDupla"> <span><b>Cantar em dupla</b><small>As duas pessoas cantam a música inteira juntas e dividem a nota.</small></span></label>
+  <label id="ctlDuplaNome" hidden>Com quem <input id="ctlNome2" autocomplete="off" placeholder="Nome de quem canta junto"></label>
   <h2>Fila</h2>
   <ol class="lista" id="ctlFila"></ol>
   <h2>Músicas da TV</h2>
@@ -3051,10 +3053,11 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   } else if (p.tipo === 'fila') {
     const m = visiveis().find(x => x.codigo === String(p.codigo));
     if (!m) return avisar(modoCrianca ? 'Modo criança ligado: um celular pediu uma música que não é infantil.' : 'Um celular pediu uma música que não está carregada aqui. Confira a pasta de músicas.', true);
-    const agora = p.agora && controleLivre(), cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor }, id = idPedido(p);
+    const agora = p.agora && controleLivre(), cantor = String(p.cantor ?? '').trim().slice(0, 30), cantor2 = String(p.cantor2 ?? '').trim().slice(0, 30);
+    const item = cantor && cantor2 ? { m, cantor, cantor2, dupla: true } : { m, cantor }, id = idPedido(p);
     if (id && !fila.some(f => f.id === id)) item.id = id; // com o id, o celular que pediu pode trocar ou tirar
     if (agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
-    avisar(`${cantor || 'Alguém'} ${agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
+    avisar(`${cantor ? quem(item) : 'Alguém'} ${agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
   } else if (p.tipo === 'tirar' || p.tipo === 'trocar') { // shortcut: o id só esconde os botões dos outros celulares; se a fila for para desconhecidos, precisa de uma trava de verdade
     const i = fila.findIndex(f => f.id && f.id === idPedido(p)), m = p.tipo === 'trocar' && visiveis().find(x => x.codigo === String(p.codigo));
     if (i < 0 || (p.tipo === 'trocar' && !m)) return enviarEstado(); // já começou a tocar ou a música não existe: o celular recebe a fila como está
@@ -3235,14 +3238,17 @@ $('#ctlFila').onclick = e => {
 $('#ctlTroca button').onclick = () => { trocando = null; renderControle(); };
 $('#ctlLista').onclick = e => {
   const b = e.target.closest('[data-ctl-agora],[data-ctl-fila]'); if (!b) return;
-  const cantor = $('#ctlNome').value.trim().slice(0, 30); ultimoCantor = cantor; gravar('ultimoCantor', cantor);
+  const cantor = $('#ctlNome').value.trim().slice(0, 30), cantor2 = $('#ctlDupla').checked ? $('#ctlNome2').value.trim().slice(0, 30) : '';
   const agora = 'ctlAgora' in b.dataset, codigo = agora ? b.dataset.ctlAgora : b.dataset.ctlFila;
   if (trocando && !agora) { cmd({ tipo: 'trocar', id: trocando.id, codigo }); trocando = null; renderControle(); $('#ctlFila').scrollIntoView({ block: 'center' }); return avisar('Troca enviada. Seu lugar na fila é o mesmo.'); }
+  if ($('#ctlDupla').checked && (!cantor || !cantor2)) { avisar('Escreva o nome das duas pessoas da dupla.', true); return $(cantor ? '#ctlNome2' : '#ctlNome').focus(); }
+  ultimoCantor = cantor; gravar('ultimoCantor', cantor);
   const id = novoCodigo(12); meusPedidos.push(id); meusPedidos.splice(0, meusPedidos.length - 50); gravar('meusPedidos', meusPedidos);
-  cmd({ tipo: 'fila', codigo, cantor, agora, id }); avisar(agora ? 'Pedido enviado para a TV' : 'Música enviada para a fila');
+  cmd({ tipo: 'fila', codigo, cantor, ...(cantor2 && { cantor2 }), agora, id }); avisar(agora ? 'Pedido enviado para a TV' : 'Música enviada para a fila');
 };
 $('#ctlBusca').oninput = esperar(renderListaCel);
 $('#ctlNome').oninput = () => avisoDaVez(estadoCel);
+$('#ctlDupla').onchange = e => { $('#ctlDuplaNome').hidden = !e.target.checked; if (e.target.checked) $('#ctlNome2').focus(); };
 $('#ctlPedirBtn').onclick = () => { const f = $('#ctlPedido'); f.hidden = false; f.titulo.value = $('#ctlBusca').value.trim(); $('#ctlPedirBtn').hidden = true; f.titulo.focus(); };
 $('#ctlPedido').onsubmit = e => {
   e.preventDefault(); const f = e.target;
