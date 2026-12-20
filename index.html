@@ -1922,8 +1922,12 @@ async function lerPastaMusicas(pasta) {
   return ms;
 }
 const garantirAudio = async m => { if (m.pasta) m.audio = await m.arquivo.getFile(); return m.audio; }; // lê o vídeo da pasta só na hora de usar
+const pastaNoLugar = async () => { try { for await (const _ of (await pastaMusicas()).values()) return true; } catch {} return false; }; // false: HD ou Drive desconectado
 async function salvarExtras(m, campos) { // letra marcada e melodia gravada: no banco do app, ou ligadas ao caminho do arquivo da pasta
-  if (!m.pasta) return loja('readwrite', s => s.put({ ...m, ...campos }));
+  if (!m.pasta) { // parte do que está guardado, não de "m": a música da fila pode ser uma cópia antiga, sem a letra nova
+    const guardada = await loja('readonly', s => s.get(m.codigo));
+    return loja('readwrite', s => s.put({ ...(guardada ?? m), ...campos }));
+  }
   const ex = (await cfg('readonly', s => s.get('extrasPasta'))) || {};
   ex[m.caminho] = { ...ex[m.caminho], ...campos }; Object.assign(m, campos);
   await cfg('readwrite', s => s.put(ex, 'extrasPasta')); // nunca guardar o arquivo aqui: copiaria o vídeo
@@ -2263,6 +2267,7 @@ function botaoPausa() {
 let tamLetra = ler('tamLetra', 0), contraste = ler('contraste', false);
 function aplicarVisual() { $('#palco').dataset.tam = tamLetra; document.documentElement.classList.toggle('contraste', contraste); }
 aplicarVisual();
+let subiuEm = 0; // quando a última música saiu da fila: um toque duplo em Próxima não pula duas
 let sessaoPalco = 0; // muda quando o palco fecha ou outra música começa: a contagem antiga não continua
 async function contagem(sessao, item) { // chama quem vai cantar e conta 3, 2, 1
   const passo = async (html, ms) => { $('#contagem').innerHTML = html; $('#contagem').hidden = false; await new Promise(ok => setTimeout(ok, ms)); return sessao === sessaoPalco; };
@@ -2278,12 +2283,21 @@ async function tocarFila() {
   clearInterval(timerNota);
   const sessao = ++sessaoPalco;
   const saida = await cadeia();
-  const item = fila.shift(); subindo = item || null; renderFila();
-  if (!item) return fecharPalco();
+  if (sessao !== sessaoPalco) return; // outro toque, ou saíram, enquanto carregava
+  const item = fila[0]; // só sai da fila quando o arquivo abrir: se algo falhar, ninguém perde a vez
+  if (!item) { subindo = null; renderFila(); return fecharPalco(); }
+  item.m = catalogo.find(m => m.codigo === item.m.codigo) ?? item.m; // a letra ou o zoom podem ter mudado enquanto esperava
   if (item.m.pasta) try { await garantirAudio(item.m); } catch {
-    avisar(`Não achei o arquivo de "${item.m.titulo}" na pasta. Toque em Atualizar lista, em + Música.`, true);
-    return fila.length ? tocarFila() : fecharPalco();
+    const soEsta = await pastaNoLugar(); if (sessao !== sessaoPalco) return;
+    if ((soEsta || item.gravar) && fila.includes(item)) fila.splice(fila.indexOf(item), 1);
+    avisar(soEsta ? `Não achei o arquivo de "${item.m.titulo}" na pasta. Toque em Atualizar lista, em + Música.`
+      : 'Não consegui abrir a pasta de músicas. Confira o HD ou o Drive e toque em Começar a fila: ninguém perdeu a vez.', true);
+    renderFila();
+    return atual ? undefined : soEsta && fila.length ? tocarFila() : fecharPalco();
   }
+  if (sessao !== sessaoPalco) return;
+  if (fila[0] !== item) return tocarFila(); // mudaram a fila enquanto o arquivo abria
+  fila.shift(); subindo = item; subiuEm = Date.now(); renderFila();
   pararLaco(); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#player').hidden = true; $('#palco').classList.remove('so-video'); $('#aSeguir').hidden = true; $('#aSeguir').textContent = '';
@@ -2678,7 +2692,7 @@ $('#tomMenos').onclick = () => aplicarTom(tomAtual() - 1);
 $('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
 $('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausado = !pausado; botaoPausa(); };
 $('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
-  if (!fila.length) return;
+  if (!fila.length || (subindo && Date.now() - subiuEm < 500)) return;
   clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = null;
   pararGravacao().then(guardarGravacao);
   tocarFila();
@@ -2979,7 +2993,7 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
   } else if (p.tipo === 'pausa') $('#pausa').onclick();
   else if (p.tipo === 'proxima') $('#proxima').onclick();
   else if (p.tipo === 'tom') aplicarTom(tomAtual() + Math.sign(+p.delta || 0));
-  else if (p.tipo === 'comecar') { if (!atual && fila.length) tocarFila(); }
+  else if (p.tipo === 'comecar') { if (!atual && !subindo && fila.length) tocarFila(); } // na chamada e no 3-2-1 já tem alguém subindo
   else return;
   enviarEstado();
 }
