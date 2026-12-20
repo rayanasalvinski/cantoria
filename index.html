@@ -440,6 +440,10 @@
   body.tv #espEntrar:has(#espLigar) { display:none; }
   body.tv .pos { width:2.4em; } body.tv #espEntrar { padding:3vh; } body.tv #espQR { width:min(100%,40vh); } body.tv #espCodigo { margin-top:1.5vh; font-size:8vh; } body.tv #espUrl { margin:1vh 0 0; font-size:.9em; } body.tv #notaTempo { width:auto; } body.tv #notaFoto .avatar { width:6rem; height:6rem; } body.tv .botao { padding:.6em 1.4em; }
   body.tv #palco { grid-template-rows:auto 1fr; }
+  /* tela de espera na TV: tudo medido pela altura, para a fila e o placar caberem sem rolar */
+  body.tv #espera { gap:2.5vh; padding:3vh 4vw; } body.tv .esp-marca { font-size:5vh; } body.tv #espera h2 { font-size:3.6vh; margin:0 0 1vh; }
+  body.tv #espera .lista .item { font-size:2.2vh; min-height:0; margin-bottom:.8vh; padding:.8vh 1.2vh; border-radius:1.4vh; } body.tv #espera .pos { font-size:2.8vh; }
+  body.tv #espera .lista .vazio { font-size:2.2vh; } body.tv #espPlacarBox { margin-top:2.5vh; } body.tv #espera p { margin:1vh 0; }
   body.tv .chamada { font-size:9vh; } body.tv #palco:has(.chamada) .palco-topo { visibility:hidden; }
   body.tv #aSeguir { top:3vh; right:3vh; font-size:3.6vh; } body.tv:has(#tvQr:not([hidden])) #aSeguir { display:none; }
   body.tv #efeito:not(.em-cima) { z-index:4; } /* neve por cima da tela de espera */
@@ -2960,8 +2964,8 @@ function renderEspera() {
   const el = $('#espera'); if (!el) return;
   el.hidden = !(esperaLigada || tvAberta()) || !$('#palco').hidden;
   if (el.hidden) return;
-  $('#espFila').innerHTML = fila.length ? fila.slice(0, 8).map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span></li>`).join('')
-    + (fila.length > 8 ? `<li class="vazio">e mais ${fila.length - 8}</li>` : '')
+  $('#espFila').innerHTML = fila.length ? fila.slice(0, 5).map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span></li>`).join('')
+    + (fila.length > 5 ? `<li class="vazio">e mais ${fila.length - 5}</li>` : '')
     : '<li class="vazio">A fila está vazia. Aponte a câmera do celular para o QR code e escolha a sua música.</li>';
   $('#espComecar').hidden = !fila.length;
   const pl = festa ? placarNoite().slice(0, 5) : [];
