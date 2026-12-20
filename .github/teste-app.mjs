@@ -386,7 +386,11 @@ async function testarJanelas() {
   await app.waitForFunction(() => fila.length === 1);
   await outra.evaluate(() => { fila.push({ m: catalogo[1], cantor: 'Intruso' }); renderFila(); }); await outra.waitForTimeout(300);
   confere(await outra.evaluate(() => !canalTV && fila.map(f => f.cantor).join() === 'Intruso' && ler('filaSalva').itens.map(f => f.cantor).join() === 'Beto'), 'Duas janelas: o pedido entrou nas duas, ou a fila salva foi trocada.');
-  await app.close(); await outra.evaluate(() => ligarControle());
+  await app.close(); // o navegador pode demorar um pouco para soltar a trava da janela fechada
+  confere(await outra.evaluate(async () => {
+    for (let i = 0; i < 100; i++) { if (!(await navigator.locks.query()).held.some(t => t.name === 'cantoria')) return true; await new Promise(ok => setTimeout(ok, 100)); }
+  }), 'A janela fechada não soltou a fila.');
+  await outra.evaluate(() => ligarControle());
   await outra.waitForSelector('#filaAntes:not([hidden])', { timeout: 3000 }).catch(() => erros.push('Fechada a primeira janela, a segunda não ofereceu a fila.'));
   confere(await outra.evaluate(() => { $('#filaAntesSim').onclick(); return !!canalTV && fila.map(f => f.cantor).join(); }) === 'Beto,Intruso', 'A segunda janela não assumiu a fila.');
 }
