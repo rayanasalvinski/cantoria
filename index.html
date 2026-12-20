@@ -2660,16 +2660,16 @@ function terminar() {
   contagemNota(abrirVotacao(item, item.dupla ? historico.slice(0, 2) : [historico[0]]) || podeBonus ? 30000 : 20000);
   atual = null; enviarEstado();
 }
-// nota = 60% afinação + 40% presença (presença: 60% do tempo da linha com voz já vale a linha inteira)
+// nota = 60% afinação + 40% presença (presença: metade do tempo da linha com voz já vale a linha inteira), numa curva que levanta as notas do meio (82 vira 91)
 function calcNota(placar) {
   const linhas = placar.filter(p => p.quadros > 10);
   if (!linhas.length) return { nota: null };
-  const presenca = Math.round(linhas.reduce((s, p) => s + Math.min(1, p.voz / p.quadros / 0.6), 0) / linhas.length * 100);
+  const presenca = Math.round(linhas.reduce((s, p) => s + Math.min(1, p.voz / p.quadros / 0.5), 0) / linhas.length * 100);
   const tons = linhas.reduce((s, p) => s + p.tons, 0);
   const afinacao = tons ? Math.round(linhas.reduce((s, p) => s + p.acerto, 0) / tons * 100) : 0;
-  return { nota: Math.round(afinacao * 0.6 + presenca * 0.4), afinacao, presenca };
+  return { nota: Math.round(100 * Math.sqrt((afinacao * 0.6 + presenca * 0.4) / 100)), afinacao, presenca };
 }
-console.assert(JSON.stringify(calcNota([{ quadros: 20, voz: 20, tons: 10, acerto: 8 }, { quadros: 5 }])) === '{"nota":88,"afinacao":80,"presenca":100}' && calcNota([]).nota === null, 'calcNota');
+console.assert(JSON.stringify(calcNota([{ quadros: 20, voz: 20, tons: 10, acerto: 8 }, { quadros: 5 }])) === '{"nota":94,"afinacao":80,"presenca":100}' && calcNota([]).nota === null, 'calcNota');
 function fimBatalha(item, tocador, placar, dono) {
   const [a, b] = [0, 1].map(lado => calcNota(placar.filter((_, j) => dono[j] === lado)));
   const agora = Date.now(), antesMedalha = historico.slice();
