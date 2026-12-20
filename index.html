@@ -450,7 +450,10 @@
   /* tela de espera na TV: tudo medido pela altura, para a fila e o placar caberem sem rolar */
   body.tv #espera { gap:2.5vh; padding:3vh 4vw; } body.tv .esp-marca { font-size:5vh; } body.tv #espera h2 { font-size:3.6vh; margin:0 0 1vh; }
   body.tv #espera .lista .item { font-size:2.2vh; min-height:0; margin-bottom:.8vh; padding:.8vh 1.2vh; border-radius:1.4vh; } body.tv #espera .pos { font-size:2.8vh; }
-  body.tv #espera .lista .vazio { font-size:2.2vh; } body.tv #espPlacarBox { margin-top:2.5vh; } body.tv #espera p { margin:1vh 0; }
+  body.tv #espera .textos b { font-size:2.6vh; } body.tv #espera .textos small { font-size:2.1vh; } body.tv #espera .placar { font-size:3.4vh; }
+  body.tv #espera .lista .vazio { padding:1vh; font-size:2.2vh; } body.tv #espPlacarBox { margin-top:0; } body.tv #espera p { margin:1vh 0; }
+  body.tv .esp-corpo > div:first-child:has(#espPlacarBox:not([hidden])) { columns:2; column-gap:3vw; } /* com festa: fila e placar lado a lado */
+  body.tv #espPlacarBox { break-before:column; } body.tv #espera .item { break-inside:avoid; }
   body.tv .chamada { font-size:9vh; } body.tv #palco:has(.chamada) .palco-topo { visibility:hidden; }
   body.tv #aSeguir { top:3vh; right:3vh; font-size:3.6vh; } body.tv:has(#tvQr:not([hidden])) #aSeguir { display:none; }
   body.tv #efeito:not(.em-cima) { z-index:4; } /* neve por cima da tela de espera */
@@ -2347,7 +2350,7 @@ $('#mic').onclick = async () => {
 };
 
 // ---------- Palco ----------
-const VEZ_DUELO = 30; // segundos de cada vez no duelo de vídeos com a letra na imagem
+let VEZ_DUELO = 30; // segundos de cada vez no duelo de vídeos com a letra na imagem
 var subindo = null; // saiu da fila e ainda não começou (carregando ou na contagem 3-2-1); var: a fila é salva antes desta linha, ao abrir
 let atual = null, loop = 0, pausado = false, timerNota;
 // com a janela do app escondida o navegador pausa os quadros; aí o laço segue por tempo, para a fila e a TV não pararem

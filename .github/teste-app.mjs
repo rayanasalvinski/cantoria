@@ -3,14 +3,15 @@ import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8000/', fotos = process.argv[3]; // fotos: pasta onde guardar imagens das telas (opcional)
 const erros = [];
 const navegador = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const navegadorMic = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); // microfone de mentira, já liberado (separado: ele mexe no som dos outros testes)
 const vigiar = p => {
   p.on('pageerror', e => erros.push(`Erro na página: ${e.message}`));
   p.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) erros.push(`Console: ${m.text()}`); });
 };
 const confere = (ok, texto) => { if (!ok) erros.push(texto); };
 const foto = (p, nome) => fotos && p.screenshot({ path: `${fotos}/${nome}.png` });
-async function abrirApp() {
-  const contexto = await navegador.newContext({ viewport: { width: 1440, height: 860 } });
+async function abrirApp(nav = navegador) {
+  const contexto = await nav.newContext({ viewport: { width: 1440, height: 860 } });
   const pagina = await contexto.newPage(); vigiar(pagina);
   await pagina.goto(url, { waitUntil: 'load' });
   await pagina.waitForTimeout(2500);
@@ -55,8 +56,8 @@ for (const aba of ['catalogo', 'musicas', 'fila']) {
 }
 }
 
-async function abrirComVideos() {
-const pagina = await abrirApp();
+async function abrirComVideos(nav) {
+const pagina = await abrirApp(nav);
 // vídeo pequeno com a letra na imagem, gravado na hora
 await pagina.evaluate(async () => {
   const t0 = performance.now(), gravarVideo = async (k, altura) => { // 1: formato antigo (4:3); 2: largo (16:9)
@@ -167,9 +168,72 @@ await pagina.click('#sair');
 
 }
 
+// dupla pelo celular, letra no Google, ranking separado, microfone escolhido
+async function testarDupla() {
+  const { app, cel } = await ligarPar(undefined, navegadorMic);
+  await cel.fill('#ctlNome', 'Ana'); await cel.check('#ctlDupla');
+  await cel.locator('#ctlLista [data-ctl-fila]').first().click(); await cel.waitForTimeout(300);
+  confere(await app.evaluate(() => fila.length) === 0, 'O celular pediu em dupla sem o segundo nome.');
+  await cel.fill('#ctlNome2', 'Beto'); await cel.locator('#ctlLista [data-ctl-fila]').first().click();
+  await app.waitForFunction(() => fila.length === 1, null, { timeout: 3000 }).catch(() => erros.push('O pedido em dupla não chegou.'));
+  confere(await app.evaluate(() => fila[0]?.dupla && quem(fila[0]) === 'Ana e Beto'), 'O pedido do celular não virou dupla.');
+  await cel.waitForFunction(() => document.querySelector('#ctlFila b')?.textContent === 'Ana e Beto', null, { timeout: 3000 }).catch(() => erros.push('A fila do celular não mostrou a dupla.'));
+  await foto(cel, 'celular-dupla');
+  const link = await cel.locator('#ctlLista a.mini').first().getAttribute('href');
+  confere(link?.startsWith('https://www.google.com/search?q=site%3Aletras.mus.br%20'), 'O celular não tem o link da letra.');
+  confere(await app.evaluate(() => linkLetra({ titulo: 'Evidências', artista: 'Chitãozinho' })) === 'https://www.google.com/search?q=site%3Aletras.mus.br%20Evid%C3%AAncias%20Chit%C3%A3ozinho', 'O link da letra no Mac está errado.');
+  await app.evaluate(() => { const q = Date.now(); historico = [{ cantor: 'Beto', dupla: 'Ana', nota: 90, titulo: 'X', quando: q }, { cantor: 'Ana', dupla: 'Beto', nota: 90, titulo: 'X', quando: q }, { cantor: 'Cris', nota: 70, titulo: 'Y', quando: q }]; salvarHist(); });
+  await app.click('#barraBaixo [data-aba=historico]');
+  confere(await app.locator('#ranking b, #ranking .nome-perfil').allTextContents().then(t => t.join().includes('Cris') && !t.join().includes('Ana')), 'A nota da dupla entrou no ranking solo.');
+  confere(await app.locator('#rankingDuplas b').allTextContents().then(t => t.join() === 'Ana e Beto'), 'O ranking de duplas não apareceu.');
+  await foto(app, 'mac-ranking');
+  // Sozinho, Dupla e Batalha no Mac
+  await app.evaluate(() => pedirCantor(catalogo[0], 'fila'));
+  confere(await app.locator('#batalha').isHidden() && await app.locator('[data-modo=solo]').getAttribute('aria-pressed') === 'true', 'O Quem vai cantar não começou em Sozinho.');
+  await app.click('[data-modo=dupla]'); confere(await app.locator('#nomeCantor2').isVisible() && await app.locator('[data-modo=dupla]').getAttribute('aria-pressed') === 'true', 'Escolher Dupla não pediu o segundo nome.');
+  await app.waitForTimeout(400); await foto(app, 'mac-dupla'); await app.click('[data-modo=solo]'); confere(await app.locator('#batalha').isHidden(), 'Voltar para Sozinho não escondeu o segundo nome.');
+  await app.evaluate(() => $('#dlgCantor').close());
+  // microfone
+  await app.evaluate(() => escolherMic()); await app.waitForSelector('#dlgFolha[open]');
+  const opcoes = await app.locator('#folhaAcoes .acao').allTextContents();
+  confere(opcoes.length >= 2 && opcoes[0].startsWith('Automático'), `A lista de microfones veio errada: ${opcoes.join(' | ')}`);
+  await app.locator('#folhaAcoes .acao').nth(1).click(); await app.waitForTimeout(300);
+  confere(await app.evaluate(() => !!ler('micId')), 'A escolha do microfone não ficou guardada.');
+  await app.evaluate(() => ligarMic()); const antes = await app.evaluate(() => mic.stream.id);
+  await app.evaluate(() => mic.stream.getAudioTracks()[0].dispatchEvent(new Event('ended')));
+  await app.waitForFunction(id => mic && mic.stream.id !== id, antes, { timeout: 3000 }).catch(() => erros.push('Desconectar o microfone não ligou outro.'));
+  await app.evaluate(() => { micId = 'nao-existe'; desligarMic(); return ligarMic(); });
+  confere(await app.evaluate(() => !!mic), 'Com o microfone escolhido desligado, o app não usou o padrão.');
+}
+
+// duelo num vídeo sem letra marcada, e a tela de espera da TV cabendo inteira
+async function testarDuelo() {
+  const pagina = await abrirComVideos(navegadorMic);
+  await pagina.evaluate(() => { const q = Date.now(); festa = { inicio: q - 1000, pessoas: [], reacoes: {} };
+    historico = 'ABCDEF'.split('').map((c, i) => ({ cantor: `Pessoa ${c}`, nota: 60 + i, titulo: 'X', quando: q })); salvarHist();
+    for (let i = 0; i < 9; i++) fila.push({ m: catalogo[i % catalogo.length], cantor: `Cantor com nome comprido ${i}` }); renderFila(); });
+  const abrindo = pagina.waitForEvent('popup'); await pagina.evaluate(() => abrirJanelaTv('width=1280,height=720'));
+  const tv = await abrindo; vigiar(tv);
+  for (const [w, h] of [[1920, 1080], [1280, 720]]) {
+    await tv.setViewportSize({ width: w, height: h }); await tv.waitForTimeout(400);
+    confere(await tv.evaluate(() => { const e = document.querySelector('#espera'); return e.scrollHeight <= e.clientHeight + 1; }), `A tela de espera não coube na TV ${w}×${h}.`);
+    await foto(tv, `tv-espera-placar-${h}`);
+  }
+  await tv.setViewportSize({ width: 1920, height: 1080 });
+  await pagina.evaluate(() => { VEZ_DUELO = 4; fila.length = 0; fila.push({ m: catalogo.find(m => m.codigo === '990001'), cantor: 'Ana', cantor2: 'Beto' }); ligarMic(); tocarFila(); });
+  await pagina.waitForFunction(() => !!atual && $('#player').currentTime > 0.5, null, { timeout: 12000 });
+  confere(await tv.evaluate(() => !document.querySelector('#tinta').hidden && !document.querySelector('#tinta').classList.contains('vez-b')), 'O duelo não pintou o vídeo com a cor de quem começa.');
+  confere(await pagina.locator('#vezDuelo').textContent() === '🎤 Ana', 'O nome de quem está na vez não apareceu.');
+  await tv.waitForFunction(() => document.querySelector('#vezDuelo').textContent === 'Já já: Beto', null, { timeout: 5000 }).catch(() => erros.push('O aviso Já já não apareceu antes da troca.'));
+  await tv.waitForFunction(() => document.querySelector('#tinta').classList.contains('vez-b'), null, { timeout: 5000 }).catch(() => erros.push('A vez não passou para a segunda pessoa na TV.'));
+  await tv.waitForTimeout(300); await foto(tv, 'tv-duelo'); await foto(pagina, 'mac-duelo');
+  await pagina.waitForFunction(() => !$('#nota').hidden, null, { timeout: 20000 });
+  confere(await pagina.evaluate(() => historico.slice(0, 2).map(h => h.cantor).sort().join() === 'Ana,Beto' && $('#tinta').hidden), 'O duelo não terminou com uma nota para cada pessoa.');
+}
+
 // app e celular conversando por um canal de mentira (BroadcastChannel no lugar do Supabase)
-async function ligarPar(preparar = () => {}) {
-  const contexto = await navegador.newContext({ viewport: { width: 1440, height: 860 } });
+async function ligarPar(preparar = () => {}, nav = navegador) {
+  const contexto = await nav.newContext({ viewport: { width: 1440, height: 860 } });
   const canalFalso = () => { supabaseCliente = async () => supa = { removeChannel() {}, channel(nome) {
     const bc = new BroadcastChannel(nome), ouvintes = [];
     bc.onmessage = e => ouvintes.filter(o => o[0] === e.data.event).forEach(o => o[1](e.data));
@@ -407,7 +471,7 @@ async function testarJanelas() {
 }
 
 await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes()]);
-await Promise.all([testarImprevistos(), testarJanelas()]); // em duas levas: com as oito juntas, o computador do GitHub fica lento e as esperas falham
-await navegador.close();
+await Promise.all([testarImprevistos(), testarJanelas(), testarDupla(), testarDuelo()]); // em duas levas: com as oito juntas, o computador do GitHub fica lento e as esperas falham
+await navegador.close(); await navegadorMic.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');
