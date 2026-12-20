@@ -1070,7 +1070,7 @@ let fotos = ler('fotos', {});
 const CORES = ['var(--mostarda)', 'var(--coral)', 'var(--menta)', 'var(--creme)'];
 function avatar(nome) { // foto da pessoa, ou um círculo colorido com as iniciais
   const n = (nome || '').trim(), foto = fotos[n.toLowerCase()];
-  if (foto) return `<img class="avatar" src="${foto}" alt="">`;
+  if (foto) return `<img class="avatar" src="${esc(foto)}" alt="">`;
   const iniciais = n.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase() || '?';
   const cor = CORES[[...n.toLowerCase()].reduce((s, c) => s + c.charCodeAt(0), 0) % CORES.length];
   return `<span class="avatar" style="background:${cor}" aria-hidden="true">${esc(iniciais)}</span>`;
@@ -1407,9 +1407,11 @@ async function loja(modo, fn) {
   const d = await db;
   return new Promise((ok, erro) => {
     const t = d.transaction('musicas', modo), req = fn(t.objectStore('musicas'));
-    t.oncomplete = () => ok(req.result); t.onerror = () => erro(t.error);
+    t.oncomplete = () => ok(req.result); t.onabort = () => erro(t.error); // todo erro acaba em abort; a falta de espaço só aparece aqui
   });
 }
+
+const porQueNaoSalvou = e => { console.warn(e); return e?.name === 'QuotaExceededError' ? 'Falta espaço neste aparelho. Apague músicas que ninguém canta em + Música, Espaço no aparelho.' : 'Tente de novo.'; };
 
 // ---------- Catálogo ----------
 let catalogo = [...DEMOS], daPasta = []; // daPasta: músicas lidas da pasta do computador (só a lista; o vídeo é lido na hora de tocar)
@@ -1593,7 +1595,8 @@ $('#lista').onclick = async e => {
     { rotulo: m.melodia ? 'Regravar a melodia cantando' : 'Gravar a melodia cantando', icone: 'mic', fn: () => gravarMelodia(m) },
     { rotulo: m.letra?.length ? 'Remarcar a letra' : 'Marcar a letra tocando', icone: 'note', fn: () =>
       garantirAudio(m).then(audio => abrirMarcar(audio, (m.letra || []).map(l => l.texto).join('\n'), async letra => {
-        await salvarExtras(m, { letra }); await carregar(); avisar('Letra salva');
+        try { await salvarExtras(m, { letra }); } catch (e) { return avisar(`Não consegui salvar a letra. ${porQueNaoSalvou(e)}`, true); }
+        await carregar(); avisar('Letra salva');
       })).catch(() => avisar(`Não achei o arquivo de "${m.titulo}" na pasta.`, true)) },
     ...(m.pasta ? [] : [ // músicas da pasta: o arquivo é seu e fica na pasta
     { rotulo: 'Baixar arquivo', icone: 'download', fn: () => baixarMusica(m) },
@@ -1778,7 +1781,8 @@ $('#form').onsubmit = async e => {
   if (!letra.length && linhasDaLetra(f.get('lrc')).length) return avisar('A letra ainda não tem os tempos. Toque em Marcar a letra tocando.', true);
   if (!letra.length && !video) return avisar('Para áudio, é preciso a letra. Cole e toque em Marcar a letra tocando.', true);
   const maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000 && n < 900000));
-  await loja('readwrite', s => s.put({ codigo: String(maior + 1), titulo: f.get('titulo'), artista: f.get('artista') || 'Desconhecido', categoria: f.get('categoria'), criada: Date.now(), audio: f.get('audio'), letra }));
+  try { await loja('readwrite', s => s.put({ codigo: String(maior + 1), titulo: f.get('titulo'), artista: f.get('artista') || 'Desconhecido', categoria: f.get('categoria'), criada: Date.now(), audio: f.get('audio'), letra })); }
+  catch (e) { return avisar(`Não consegui salvar a música. ${porQueNaoSalvou(e)}`, true); }
   const titulo = f.get('titulo').trim().toLowerCase();
   pedidos = pedidos.filter(p => p.titulo.toLowerCase() !== titulo); salvarPedidos();
   e.target.reset(); await carregar();
@@ -1808,21 +1812,22 @@ $('#importarLote').onclick = async () => {
   const midias = arqs.filter(ehMidia);
   if (!midias.length) return avisar('Nenhum vídeo ou áudio entre os arquivos escolhidos.', true);
   avisar(`Importando ${midias.length} música${midias.length > 1 ? 's' : ''}…`);
-  let maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000 && n < 900000)), novas = 0, repetidas = 0, semLetra = 0;
+  let maior = Math.max(20000, ...catalogo.map(m => +m.codigo).filter(n => n >= 20000 && n < 900000)), novas = 0, repetidas = 0, semLetra = 0, fora = 0, motivo = '';
   const titulos = [];
   for (const a of midias) {
     const { titulo, artista } = nomeDoArquivo(a.name);
     if (catalogo.some(m => semAcento(m.titulo) === semAcento(titulo) && semAcento(m.artista) === semAcento(artista))) { repetidas++; continue; }
     const letra = lrcs[base(a.name)] || [], video = a.type.startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(a.name);
+    try { await loja('readwrite', s => s.put({ codigo: String(++maior), titulo, artista, categoria: $('#catLote').value, criada: Date.now(), audio: a, letra })); }
+    catch (e) { fora++; motivo = porQueNaoSalvou(e); continue; } // uma menor ainda pode caber
     if (!letra.length && !video) semLetra++;
-    await loja('readwrite', s => s.put({ codigo: String(++maior), titulo, artista, categoria: $('#catLote').value, criada: Date.now(), audio: a, letra }));
     catalogo.push({ codigo: String(maior), titulo, artista }); // evita repetir a mesma música dentro do lote
     titulos.push(titulo.toLowerCase()); novas++;
   }
   pedidos = pedidos.filter(p => !titulos.includes(p.titulo.toLowerCase())); salvarPedidos();
   $('#arquivosLote').value = ''; await carregar();
   avisar(`${novas} música${novas === 1 ? ' importada' : 's importadas'}` + (repetidas ? `, ${repetidas} já existia${repetidas > 1 ? 'm' : ''}` : '') +
-    (semLetra ? `. ${semLetra} áudio${semLetra > 1 ? 's' : ''} sem letra: use Marcar a letra tocando no ⋯.` : '.'));
+    (semLetra ? `. ${semLetra} áudio${semLetra > 1 ? 's' : ''} sem letra: use Marcar a letra tocando no ⋯.` : '.') + (fora ? ` ${fora} ${fora > 1 ? 'ficaram' : 'ficou'} de fora. ${motivo}` : ''), fora > 0);
   abrirAba('catalogo', NOVAS);
 };
 
@@ -1857,7 +1862,7 @@ function cfg(modo, fn) { // banco separado e pequeno só para guardar a pasta es
     const r = indexedDB.open('cantoria-config', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onerror = () => erro(r.error);
-    r.onsuccess = () => { const t = r.result.transaction('kv', modo), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = () => erro(t.error); };
+    r.onsuccess = () => { const t = r.result.transaction('kv', modo), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onabort = () => erro(t.error); };
   });
 }
 const pastaBackup = () => podePasta() ? cfg('readonly', s => s.get('pasta')).catch(() => null) : Promise.resolve(null);
@@ -2018,7 +2023,7 @@ function juntarDados(a, b, mapa) {
   const vistos = new Set((a.historico || []).map(h => h.quando + '|' + h.cantor));
   const historico = [...(a.historico || []), ...(b.historico || []).filter(h => !vistos.has(h.quando + '|' + h.cantor)).map(h => ({ ...h, codigo: cod(h.codigo) }))]
     .sort((x, y) => y.quando - x.quando).slice(0, 300);
-  const fotos = { ...(b.fotos || {}), ...(a.fotos || {}) }; // a foto que já está no aparelho fica
+  const fotos = { ...Object.fromEntries(Object.entries(b.fotos || {}).filter(([, f]) => /^data:image\//.test(f))), ...(a.fotos || {}) }; // a foto que já está no aparelho fica
   const playlists = [...(a.playlists || [])];
   for (const p of b.playlists || []) if (!playlists.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) playlists.push({ nome: p.nome, codigos: p.codigos.map(cod).filter(Boolean) });
   return { favs, vezes, tons, pedidos, historico, fotos, playlists };
@@ -2084,7 +2089,7 @@ $('#salvarBackup').onclick = () => salvarBackup().catch(() => avisar('Não conse
 $('#restaurarBtn').onclick = () => $('#arquivoBackup').click();
 $('#arquivoBackup').onchange = e => {
   const arq = e.target.files[0]; e.target.value = '';
-  if (arq) restaurarBackup(arq).catch(() => avisar('Não consegui ler este backup. O arquivo pode estar incompleto.', true));
+  if (arq) restaurarBackup(arq).catch(e => avisar(e?.name === 'QuotaExceededError' ? `O backup não coube inteiro. ${porQueNaoSalvou(e)}` : 'Não consegui ler este backup. O arquivo pode estar incompleto.', true));
 };
 
 // ---------- Áudio: tocadores ----------
@@ -2613,7 +2618,8 @@ function terminar() {
   if (amostras) {
     const melodia = paraNotas(amostras);
     if (melodia.length < 5) avisar('Não deu para ouvir a melodia. Cante mais perto do microfone e grave de novo.', true);
-    else salvarExtras(item.m, { melodia }).then(carregar).then(() => avisar(`Melodia gravada com ${melodia.length} notas. Agora a nota compara com ela.`));
+    else salvarExtras(item.m, { melodia }).then(carregar).then(() => avisar(`Melodia gravada com ${melodia.length} notas. Agora a nota compara com ela.`))
+      .catch(e => avisar(`Não consegui salvar a melodia. ${porQueNaoSalvou(e)}`, true));
     atual = null;
     return fila.length ? tocarFila() : fecharPalco();
   }
