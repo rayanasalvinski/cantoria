@@ -593,7 +593,7 @@
     </div>
     <p class="dica">As músicas ficam salvas só neste navegador. Dá para achar letras prontas em arquivos .lrc na internet.</p>
     <h2>Backup</h2>
-    <p class="dica">Guarde tudo num arquivo só (músicas, letras, melodias, favoritas, histórico e ranking) para levar a outro aparelho ou não perder nada. Ao restaurar, o app junta o backup com o que já existe aqui: nada é apagado.</p>
+    <p class="dica">Guarde tudo num arquivo só (músicas, letras, melodias, favoritas, histórico e ranking) para levar a outro aparelho ou não perder nada. Ao restaurar, o app junta o backup com o que já existe aqui: nada é apagado. Os vídeos da pasta de músicas não entram no arquivo, mas as favoritas, letras e ajustes deles entram.</p>
     <div class="linha-botoes">
       <button class="botao forte" id="salvarBackup">Salvar backup</button>
       <button class="botao" id="restaurarBtn">Restaurar backup</button>
@@ -1814,7 +1814,7 @@ $('#importarLote').onclick = async () => {
 };
 
 // ---------- Backup: um arquivo só, "CNT1" + tamanho do cabeçalho + cabeçalho JSON + os arquivos de áudio/vídeo em sequência ----------
-const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos', 'playlists'];
+const CHAVES = ['favs', 'vezes', 'tons', 'pedidos', 'historico', 'fotos', 'playlists', 'codigosPasta'];
 async function montarBackup() {
   const musicas = await loja('readonly', s => s.getAll()), partes = [];
   let pos = 0;
@@ -1824,6 +1824,7 @@ async function montarBackup() {
     return { ...resto, audio: a };
   });
   const dados = Object.fromEntries(CHAVES.map(k => [k, ler(k, null)]));
+  dados.extrasPasta = await cfg('readonly', s => s.get('extrasPasta')); // letras, melodias e zooms das músicas da pasta (os vídeos não entram)
   const cab = new TextEncoder().encode(JSON.stringify({ app: 'cantoria', versao: 1, criado: Date.now(), dados, musicas: lista }));
   const tam = new Uint8Array(4); new DataView(tam.buffer).setUint32(0, cab.length);
   return { blob: new Blob([new TextEncoder().encode('CNT1'), tam, cab, ...partes]), n: musicas.length };
@@ -2013,6 +2014,22 @@ console.assert(JSON.stringify(juntarDados(
   { favs: ['10001'], vezes: { 10001: 2 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }] },
   { favs: ['20001'], vezes: { 10001: 5, 20001: 1, 20009: 3 }, historico: [{ quando: 1, cantor: 'A', codigo: '10001' }, { quando: 2, cantor: 'B', codigo: '20001' }] },
   { 20001: '20005' })) === '{"favs":["10001","20005"],"vezes":{"10001":5,"20005":1},"tons":{},"pedidos":[],"historico":[{"quando":2,"cantor":"B","codigo":"20005"},{"quando":1,"cantor":"A","codigo":"10001"}],"fotos":{},"playlists":[]}', 'juntarDados');
+// liga os números das músicas da pasta no backup aos deste aparelho, pelo caminho (ou nome) do arquivo; devolve os extras já juntos
+function juntarPasta(codigos, extras, deles, extrasDeles, mapa) {
+  const nome = c => c.split('/').pop().normalize('NFC'), porNome = Object.fromEntries(Object.keys(codigos).map(c => [nome(c), c]));
+  const usados = new Set(Object.values(codigos).map(([n]) => n)), juntos = { ...extras };
+  let maior = Math.max(900000, ...[...Object.values(codigos), ...Object.values(deles || {})].map(([n]) => +n));
+  for (const [c, [n, quando]] of Object.entries(deles || {})) {
+    const aqui = codigos[c] ? c : porNome[nome(c)] ?? c;
+    if (!codigos[aqui]) { codigos[aqui] = [usados.has(n) ? String(++maior) : n, quando]; usados.add(codigos[aqui][0]); }
+    mapa[n] = codigos[aqui][0];
+    if (extrasDeles?.[c]) juntos[aqui] = { ...extrasDeles[c], ...juntos[aqui] }; // o que já está no aparelho fica
+  }
+  return juntos;
+}
+console.assert((() => { const cods = { 'A/x.mp4': ['900001', 0] }, mapa = {};
+  const ex = juntarPasta(cods, { 'A/x.mp4': { zoom: 110 } }, { 'B/x.mp4': ['900002', 0], 'A/y.mp4': ['900001', 5] }, { 'B/x.mp4': { zoom: 150, melodia: 1 } }, mapa);
+  return JSON.stringify([cods, ex, mapa]) === '[{"A/x.mp4":["900001",0],"A/y.mp4":["900003",5]},{"A/x.mp4":{"zoom":110,"melodia":1}},{"900001":"900003","900002":"900001"}]'; })(), 'juntarPasta');
 async function restaurarBackup(arquivo) {
   const ini = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
   if (ini.length < 8 || new TextDecoder().decode(ini.slice(0, 4)) !== 'CNT1') return avisar('Este arquivo não é um backup do Cantoria.', true);
@@ -2035,6 +2052,9 @@ async function restaurarBackup(arquivo) {
     await loja('readwrite', s => s.put({ ...m, codigo, audio }));
     existentes.push({ ...m, codigo }); mapa[m.codigo] = codigo; novas++;
   }
+  const extras = juntarPasta(codigosPasta, (await cfg('readonly', s => s.get('extrasPasta'))) || {}, cab.dados?.codigosPasta, cab.dados?.extrasPasta, mapa);
+  await cfg('readwrite', s => s.put(extras, 'extrasPasta')); gravar('codigosPasta', codigosPasta);
+  daPasta.forEach(m => Object.assign(m, extras[m.caminho]));
   const j = juntarDados(Object.fromEntries(CHAVES.map(k => [k, ler(k, null)])), cab.dados || {}, mapa);
   favs.clear(); j.favs.forEach(c => favs.add(c)); salvarFavs();
   Object.assign(vezes, j.vezes); gravar('vezes', vezes);
@@ -3192,7 +3212,8 @@ if (codigoUrl) entrarControle(codigoUrl);
 
 const catalogoPronto = carregar(); renderFila(); renderPedidos(); aplicarTema(); aplicarCrianca();
 abrirPastaMusicas();
-setTimeout(() => { if (!$('#dlgFolha').open) backupAutomatico(); }, 1500); // depois de o app abrir; não cobre o pedido da pasta
+const tentarBackup = () => $('#dlgFolha').open ? $('#dlgFolha').addEventListener('close', () => setTimeout(tentarBackup, 1500), { once: true }) : backupAutomatico();
+setTimeout(tentarBackup, 1500); // depois de o app abrir; se a pasta estiver pedindo permissão, espera a resposta
 setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // quem já usou o QR: o app fica esperando os celulares
 </script>
 </body>
