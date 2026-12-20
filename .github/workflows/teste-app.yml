@@ -17,3 +17,4 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 &
           sleep 1
           node .github/teste-app.mjs http://127.0.0.1:8000/
+          node .github/teste-pasta.mjs http://127.0.0.1:8000/

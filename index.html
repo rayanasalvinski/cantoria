@@ -1845,19 +1845,30 @@ async function lerPastaMusicas(pasta) {
       const c = caminho + h.name;
       if (h.kind === 'directory') await andar(h, c + '/', genero ?? generoDaPasta(h.name)); // a subpasta de cima vira o gênero
       else if (/\.lrc$/i.test(h.name)) lrcs[c.replace(/\.lrc$/i, '').toLowerCase()] = h;
+      else if (/^\d+\.\w+$/.test(h.name)) continue; // só o código ("04521.mp4"): download que ainda não foi renomeado
       else if (ehMidia({ type: '', name: h.name })) achadas.push({ h, c, genero: genero ?? 'Outros' });
     }
   }
   await andar(pasta, '', null);
   const primeiraVez = !Object.keys(codigosPasta).length, extras = (await cfg('readonly', s => s.get('extrasPasta')).catch(() => null)) || {};
   let maior = Math.max(900000, ...Object.values(codigosPasta).map(([c]) => +c));
+  // vídeo que mudou de subpasta: o código e os extras vão junto, pelo nome do arquivo
+  const base = c => c.split('/').pop().normalize('NFC'), presentes = new Set(achadas.map(a => a.c)), sumidos = {};
+  for (const c in codigosPasta) if (!presentes.has(c)) sumidos[base(c)] = c;
+  let mudouExtras = false;
   const ms = [];
   for (const { h, c, genero } of achadas) {
+    const velho = !codigosPasta[c] && sumidos[base(c)];
+    if (velho) {
+      codigosPasta[c] = codigosPasta[velho]; delete codigosPasta[velho]; delete sumidos[base(c)];
+      if (extras[velho]) { extras[c] = extras[velho]; delete extras[velho]; mudouExtras = true; }
+    }
     codigosPasta[c] ??= [String(++maior), primeiraVez ? 0 : Date.now()]; // na primeira leitura nada conta como "nova"
     const lrc = lrcs[c.replace(/\.[^.]+$/, '').toLowerCase()];
     const letra = lrc ? parseLRC(await (await lrc.getFile()).text()) : [];
     ms.push({ codigo: codigosPasta[c][0], ...nomeDaPasta(h.name), categoria: genero, criada: codigosPasta[c][1], pasta: true, caminho: c, arquivo: h, letra, ...extras[c] });
   }
+  if (mudouExtras) await cfg('readwrite', s => s.put(extras, 'extrasPasta'));
   gravar('codigosPasta', codigosPasta);
   return ms;
 }
