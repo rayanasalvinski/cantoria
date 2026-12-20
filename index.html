@@ -2169,12 +2169,17 @@ function tocadorDemo(m, saida) { // sintetiza a melodia e gera a letra com os te
   irPara(0);
   return { letra, melodia, duracao: t, tempo: () => c.currentTime - t0, pausar: () => c.state === 'running' ? c.suspend() : c.resume(), parar, irPara };
 }
+const tocarPlayer = () => $('#player').play().catch(e => { // arquivo com defeito não passa por aqui: quem avisa é o onerror, em tocarFila
+  if (e.name !== 'NotAllowedError' || !atual) return;
+  pausado = true; botaoPausa(); avisar('O navegador segurou o vídeo. Toque em Continuar no palco.', true);
+});
 function tocadorArquivo(m, saida) {
   const a = $('#player');
   if (!fonteVideo) { fonteVideo = audioCtx().createMediaElementSource(a); fonteVideo.connect(saida); }
-  a.src = URL.createObjectURL(m.audio); a.play(); a.hidden = !m.audio.type.startsWith('video');
+  audioCtx(); // pausar uma demonstração suspende todo o som do app: aqui ele volta
+  a.src = URL.createObjectURL(m.audio); tocarPlayer(); a.hidden = !m.audio.type.startsWith('video');
   return { letra: m.letra, melodia: m.melodia, get duracao() { return a.duration || 1; }, tempo: () => a.ended ? Infinity : a.currentTime,
-           pausar: () => a.paused ? a.play() : a.pause(), irPara: s => { a.currentTime = Math.max(0, s); },
+           pausar: () => a.paused ? a.play() : a.pause(), irPara: s => { const acabou = a.ended; a.currentTime = Math.max(0, s); if (acabou) tocarPlayer(); }, // no fim do arquivo o navegador pausa sozinho
            parar: () => { a.pause(); a.hidden = true; URL.revokeObjectURL(a.src); } };
 }
 
@@ -2318,6 +2323,8 @@ async function tocarFila() {
   if (sessao !== sessaoPalco) return;
   if (fila[0] !== item) return tocarFila(); // mudaram a fila enquanto o arquivo abria
   fila.shift(); subindo = item; subiuEm = Date.now(); renderFila();
+  if (ouvinte) ouvirGravacao(); // a gravação que alguém estava ouvindo para aqui
+  pararGravacao().then(guardarGravacao); // e a que estava sendo feita não mistura duas apresentações
   pararLaco(); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
   $('#player').hidden = true; $('#palco').classList.remove('so-video'); $('#aSeguir').hidden = true; $('#aSeguir').textContent = '';
@@ -2341,6 +2348,11 @@ async function tocarFila() {
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
   atual = { item, tocador, placar, amostras, dono }; subindo = null; enviarEstado();
+  $('#player').onerror = () => {
+    if (atual?.item !== item || item.m.demo) return;
+    avisar(`Não consegui tocar "${item.m.titulo}". O arquivo pode estar com defeito ou num formato que o navegador não abre.`, true);
+    pararLaco(); tocador.parar(); atual = null; fila.length ? tocarFila() : fecharPalco();
+  };
   $('#ensaioPalco').hidden = true;
   $('#desafioPalco').hidden = !item.desafio; $('#desafioPalco').textContent = item.desafio ? `Desafio: ${item.desafio}` : '';
   aplicarTom(tomAtual());
@@ -2715,7 +2727,6 @@ $('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausad
 $('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
   if (!fila.length || (subindo && Date.now() - subiuEm < 500)) return;
   clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = null;
-  pararGravacao().then(guardarGravacao);
   tocarFila();
 };
 $('#sair').onclick = $('#notaFechar').onclick = fecharPalco;
