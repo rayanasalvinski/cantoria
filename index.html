@@ -2206,10 +2206,15 @@ function tocadorArquivo(m, saida) {
 }
 
 // ---------- Microfone (volume, eco e nota) ----------
-let mic = null, eco = false;
+let mic = null, eco = false, micId = ler('micId', '');
+async function abrirMic() { // o microfone escolhido; se ele não estiver ligado, o padrão do computador
+  if (micId) try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, deviceId: { exact: micId } } }); }
+  catch { avisar('O microfone escolhido não está ligado. Usando o microfone padrão.', true); }
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+}
 async function ligarMic() {
   const c = audioCtx();
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+  const stream = await abrirMic();
   const src = c.createMediaStreamSource(stream), analisador = c.createAnalyser();
   const delay = c.createDelay(), retorno = c.createGain(), saida = c.createGain();
   delay.delayTime.value = 0.14; retorno.gain.value = 0.35;
@@ -2219,7 +2224,25 @@ async function ligarMic() {
   mic = { stream, src, delay, saida, analisador, buf: new Float32Array(analisador.fftSize) };
   if (gravador) src.connect(saidaGravacao);
   saida.gain.value = eco ? 1 : 0;
+  stream.getAudioTracks()[0].onended = () => { // o iPhone ou o microfone USB foi desligado no meio
+    if (mic?.stream !== stream) return;
+    desligarMic(); avisar('O microfone foi desconectado. Ligando outro…', true);
+    ligarMic().then(() => avisar('Microfone ligado de novo'), () => avisar('Não consegui ligar outro microfone. Toque no microfone do palco.', true));
+  };
   botaoMic();
+}
+async function escolherMic() {
+  const entradas = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && !['default', 'communications'].includes(d.deviceId));
+  let lista = await entradas();
+  if (lista.some(d => !d.label)) try { // os nomes só aparecem depois de o navegador liberar o microfone
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); lista = await entradas();
+  } catch { return avisar('Não consegui ver os microfones. Confira a permissão do navegador.', true); }
+  folha('Escolher o microfone', [{ deviceId: '', label: 'Automático (o padrão do computador)' }, ...lista].map((d, i) => ({
+    rotulo: `${d.label || `Microfone ${i}`}${d.deviceId === micId ? ' (agora)' : ''}`, icone: 'mic', fn: async () => {
+      micId = d.deviceId; gravar('micId', micId);
+      if (mic) { desligarMic(); try { await ligarMic(); } catch { return avisar('Não consegui usar esse microfone.', true); } }
+      avisar(`Microfone: ${micId ? d.label : 'automático'}`);
+    } })));
 }
 function volumeMic() {
   if (!mic) return 0;
@@ -2780,6 +2803,7 @@ $('#maisPalco').onclick = () => folha('Opções', [
   ...(atual && !atual.amostras ? [{ rotulo: atual.ensaio ? 'Parar de ensaiar' : 'Ensaiar esta linha (repete)', icone: 'note', fn: alternarEnsaio }] : []),
   ...(atual ? [{ rotulo: gravador ? 'Parar a gravação' : 'Gravar a apresentação', icone: 'mic', fn: () => gravador ? pararGravacao().then(guardarGravacao) : comecarGravacao() }] : []),
   ...acoesGravacao(),
+  { rotulo: 'Escolher o microfone', icone: 'mic', fn: escolherMic },
   { rotulo: eco ? 'Desligar eco na caixa' : 'Ligar eco na caixa (use fone)', icone: 'echo', fn: () => {
     eco = !eco; if (mic) mic.saida.gain.value = eco ? 1 : 0; avisar(eco ? 'Eco ligado' : 'Eco desligado');
   } },
