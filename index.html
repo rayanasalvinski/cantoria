@@ -2458,6 +2458,7 @@ function aplicarCrianca() {
   render(); renderFila();
 }
 $('#criancaBtn').onclick = () => { modoCrianca = !modoCrianca; gravar('modoCrianca', modoCrianca); aplicarCrianca();
+  if (canalTV && celulares) enviarCatalogo(); // a lista dos celulares muda junto
   avisar(modoCrianca ? 'Modo criança: só músicas infantis, letra grande e estrelas no lugar da nota.' : 'Modo criança desligado'); };
 function saudacaoTema() {
   if (modoCrianca) return 'Modo criança: escolha uma música infantil e cante bem alto!';
@@ -2890,11 +2891,16 @@ let ligandoTV = null; // dois pedidos ao mesmo tempo (abrir a TV e tocar no QR) 
 const ligarControle = () => ligandoTV ??= (async () => {
   if (!ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6)); // o código não muda: ao reabrir o app, os celulares e o QR impresso continuam valendo
   codigoTV = ler('codigoCasa', '');
+  let c;
   try {
-    const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
+    c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
     await assinar(c); canalTV = c; celulares = 0; enviar(c, 'voltei', {}); // quem já estava com o celular aberto se apresenta de novo
-  } catch (e) { console.warn(e); codigoTV = ''; avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true); }
+  } catch (e) {
+    console.warn(e); codigoTV = '';
+    if (c) await supa.removeChannel(c); // sem isto, a próxima tentativa receberia este mesmo canal quebrado
+    avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true);
+  }
 })().finally(() => ligandoTV = null);
 async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (ao abrir o app e na janela da TV)
   if (!canalTV) {
@@ -2975,13 +2981,14 @@ function comandoRemoto(p) { // tudo que chega do celular é conferido antes de m
     avisar('Um celular entrou como controle');
     if (!p.temCatalogo) enviarCatalogo();
   } else if (p.tipo === 'fila') {
-    const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return avisar('Um celular pediu uma música que não está carregada aqui. Confira a pasta de músicas.', true);
+    const m = visiveis().find(x => x.codigo === String(p.codigo));
+    if (!m) return avisar(modoCrianca ? 'Modo criança ligado: um celular pediu uma música que não é infantil.' : 'Um celular pediu uma música que não está carregada aqui. Confira a pasta de músicas.', true);
     const agora = p.agora && controleLivre(), cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor }, id = idPedido(p);
     if (id && !fila.some(f => f.id === id)) item.id = id; // com o id, o celular que pediu pode trocar ou tirar
     if (agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
     avisar(`${cantor || 'Alguém'} ${agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
   } else if (p.tipo === 'tirar' || p.tipo === 'trocar') { // shortcut: o id só esconde os botões dos outros celulares; se a fila for para desconhecidos, precisa de uma trava de verdade
-    const i = fila.findIndex(f => f.id && f.id === idPedido(p)), m = p.tipo === 'trocar' && catalogo.find(x => x.codigo === String(p.codigo));
+    const i = fila.findIndex(f => f.id && f.id === idPedido(p)), m = p.tipo === 'trocar' && visiveis().find(x => x.codigo === String(p.codigo));
     if (i < 0 || (p.tipo === 'trocar' && !m)) return enviarEstado(); // já começou a tocar ou a música não existe: o celular recebe a fila como está
     const antes = fila[i];
     if (m) fila[i] = { ...antes, m }; else fila.splice(i, 1);
@@ -3078,8 +3085,9 @@ async function entrarControle(codigo) {
   if ($('#dlgEntrar').open) $('#dlgEntrar').close();
   $('#controle').hidden = false; document.body.style.overflow = 'hidden';
   $('#ctlCod').textContent = codigo; $('#ctlNome').value = ultimoCantor; estadoCel = null; catalogoCel = []; trocando = null; catCel = 'Todas'; renderControle('Conectando…'); renderListaCel();
+  let c;
   try {
-    const c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
+    c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'estado' }, ({ payload }) => { estadoCel = payload; clearTimeout(timerTV); renderControle(''); })
      .on('broadcast', { event: 'catalogo' }, ({ payload }) => receberCatalogo(payload))
      .on('broadcast', { event: 'voltei' }, () => setTimeout(() => { if (canalCel) cmd({ tipo: 'pedirEstado', temCatalogo: catalogoCel.length > 0 }); }, Math.random() * 3000)) // o app reabriu; cada celular espera um pouco para não chegarem todos juntos
@@ -3089,7 +3097,7 @@ async function entrarControle(codigo) {
     await assinar(c); canalCel = c;
     cmd({ tipo: 'pedirEstado' });
     timerTV = setTimeout(() => renderControle(`Não achei a TV com o código ${codigo}. Confira se o Cantoria está aberto na TV e se o código está certo.`), 6000);
-  } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); }
+  } catch (e) { console.warn(e); renderControle('Não consegui conectar. Confira a internet e tente de novo.'); if (c) await supa.removeChannel(c); }
 }
 async function sairControle() {
   clearTimeout(timerTV); const c = canalCel; canalCel = null; votoCel = null; renderVoto();
