@@ -387,6 +387,39 @@
   #contagem { position:absolute; inset:0; z-index:5; display:grid; place-items:center; pointer-events:none; font-weight:800; font-size:clamp(7rem,30vw,18rem); color:var(--mostarda); letter-spacing:-.05em; }
   #contagem span { animation:bate .9s ease-out both; }
   @keyframes bate { from { transform:scale(1.6); opacity:0; } 30% { transform:scale(1); opacity:1; } to { opacity:.15; } }
+  /* com a TV aberta em outra janela, o palco vira um painel ao lado e o resto do app continua livre */
+  body.com-tv #espera { display:none; }
+  body.com-tv #palco { left:auto; width:380px; border-left:1px solid var(--linha); z-index:5; }
+  body.com-tv #palco .palco-topo { padding:14px 16px; background:none; }
+  body.com-tv #palco .palco-centro { position:relative; inset:auto; padding:0 16px; background:none; }
+  body.com-tv #palco #player { height:auto; max-height:40vh; aspect-ratio:16/9; border-radius:14px; background:#000; }
+  body.com-tv #palco .dock { padding:16px 12px 20px; background:none; }
+  body.com-tv #palco .dock .redondo { width:44px; height:44px; } body.com-tv #palco .dock .grande { width:60px; height:60px; } body.com-tv #palco .dock .tom .redondo { width:34px; height:34px; }
+  body.com-tv #palco .linha.atual { font-size:1.6rem; } body.com-tv #palco .linha:is(.prox,.espera) { font-size:1.1rem; }
+  body.com-tv #notaNum, body.com-tv #contagem { font-size:6rem; }
+  body.com-tv:has(#palco:not([hidden])) { padding-right:380px; }
+  body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, #convite) { right:390px; }
+  @media (max-width:900px) {
+    body.com-tv #palco { top:auto; left:0; width:auto; height:46vh; border:0; border-top:1px solid var(--linha); }
+    body.com-tv #palco .palco-topo { padding:10px 16px; } body.com-tv #palco .dock { gap:8px; padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
+    body.com-tv #palco #player { height:100%; aspect-ratio:auto; } body.com-tv #palco #pQuem { display:none; }
+    body.com-tv #nota { justify-content:flex-start; overflow:auto; }
+    body.com-tv:has(#palco:not([hidden])) { padding-right:0; padding-bottom:calc(46vh + 100px); }
+    body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, #convite) { right:10px; bottom:calc(46vh + 10px); }
+  }
+  body:has(#palco:not([hidden])) :is(#comecar, #comecarFaixa) { display:none; } /* durante a música, quem avança a fila é o botão Próxima */
+  #tvTopo[aria-pressed=true] { background:var(--menta); color:#0b2620; }
+  .mini:disabled { opacity:.25; cursor:default; }
+  /* a janela da TV (mesmo estilo do app, só para assistir) */
+  body.tv { padding:0; overflow:hidden; }
+  body.tv :is(#sair, .palco-topo button, .esp-topo .linha-botoes, #espComecar, #notaAcoes, #notaGravacao, #notaBarra, #cumpriu, #gravando) { display:none; }
+  body.tv #espEntrar:has(#espLigar) { display:none; }
+  body.tv #palco { grid-template-rows:auto 1fr; }
+  body.tv #palco.so-video .palco-topo { display:none; } /* a letra do vídeo não fica coberta */
+  body.tv #palco:not(.so-video) { padding-bottom:4vh; }
+  #tvCheia { position:fixed; left:50%; bottom:5vh; z-index:40; transform:translateX(-50%); font-size:1.3rem; }
+  body.tv:not(.mexeu) { cursor:none; } body.tv:not(.mexeu) #tvCheia { display:none; }
+  @media (display-mode:fullscreen) { #tvCheia { display:none; } }
   @media (prefers-reduced-motion:reduce) { *, *::before { transition:none !important; animation:none !important; } }
 </style>
 </head>
@@ -412,6 +445,8 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-echo" viewBox="0 0 24 24"><path d="M8.5 8.5a5 5 0 0 0 0 7M5.5 5.5a9 9 0 0 0 0 13M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
 </defs></svg>
 
@@ -767,16 +802,17 @@
   </form>
   <p><button class="botao" id="ctlPedirBtn">Não achou? Pedir uma música</button></p>
 </div>
-<dialog id="dlgTv"aria-labelledby="tvTitulo"><div class="dentro">
+<dialog id="dlgTv" aria-labelledby="tvTitulo"><div class="dentro">
   <h3 id="tvTitulo">Cantar na TV</h3>
-  <p class="dica">Não encontrei a TV como segunda tela deste computador. Ligue a TV de um dos jeitos abaixo; assim vão juntos o vídeo, a letra, o tom e a nota.</p>
+  <p class="dica">Não encontrei a TV como segunda tela deste computador. Ligue a TV de um dos jeitos abaixo. O show vai para ela e os controles ficam aqui.</p>
   <ul>
-    <li><b>Cabo HDMI:</b> ligue o computador na TV em modo "estender". Aí o botão de TV leva o karaokê para ela com um clique.</li>
-    <li><b>Chromecast ou Google TV (no Chrome):</b> menu ⋮, Transmitir, salvar e compartilhar, Transmitir…, em Fontes escolha Transmitir guia e depois a TV.</li>
-    <li><b>Apple TV ou TV com AirPlay:</b> Central de Controle, Espelhamento de Tela (Mac) ou Espelhar Tela (iPhone e iPad).</li>
+    <li><b>Cabo HDMI:</b> em Ajustes do Sistema, Telas, use a TV como monitor <b>estendido</b> (e não espelhado). Depois, o botão de TV abre o show nela com um clique, no Chrome ou no Edge.</li>
+    <li><b>Apple TV ou TV com AirPlay (Mac):</b> Central de Controle, Espelhamento de Tela, escolha a TV e <b>Usar como monitor separado</b>.</li>
+    <li><b>Chromecast ou Google TV (no Chrome):</b> abra a janela da TV e, nela, use o menu ⋮, Transmitir, Transmitir guia.</li>
+    <li><b>Celular ou tablet:</b> use Espelhar Tela e depois Tela cheia neste aparelho.</li>
   </ul>
-  <p class="dica">Depois toque em Tela cheia. Deixe o microfone perto de você.</p>
-  <div class="botoes"><button class="botao" data-fechar>Fechar</button><button class="botao forte" id="tvCheia">Tela cheia</button></div>
+  <p class="dica">Se a janela abrir aqui, arraste até a TV e clique em Tela cheia. Deixe o microfone perto de quem canta.</p>
+  <div class="botoes"><button class="botao" data-fechar>Fechar</button><button class="botao" id="tvCheiaAqui">Tela cheia aqui</button><button class="botao forte" id="tvJanela">Abrir a janela da TV</button></div>
 </div></dialog>
 
 <div id="aviso" role="status" aria-live="polite"></div>
@@ -893,6 +929,7 @@ console.assert(linhasDaLetra('[00:01.00]Oi\n\n  Tchau \n[ti:x]').join('|') === '
 const ATRASO = 0.2; // a pessoa toca um pouco depois de ouvir a linha começar; adianta cada marca
 let marcacao = null;
 function abrirMarcar(arquivo, texto, pronto) {
+  if (palcoOcupado()) return;
   marcacao = { arquivo, pronto };
   $('#marcarTexto').value = texto;
   $('#marcarPasso1').hidden = false; $('#marcarPasso2').hidden = true;
@@ -944,6 +981,7 @@ const quem = it => it.cantor2 ? `${it.cantor}${it.dupla ? ' e ' : ' × '}${it.ca
 const ehBatalha = it => !!it.cantor2 && !it.dupla; // dupla: dois microfones na mesma linha, uma nota só para os dois
 let campoNome = '#nomeCantor';
 function pedirCantor(m, acao) {
+  if (!$('#palco').hidden) acao = 'fila';
   pendente = { m, acao };
   $('#dlgCantorMusica').textContent = m.titulo;
   $('#nomeCantor').value = ultimoCantor;
@@ -974,7 +1012,7 @@ function confirmarCantor() {
   $('#dlgCantor').close();
   if (m.playlist) { m.playlist.forEach(mm => entrarNaFila({ m: mm, cantor })); renderFila(); return avisar(`${m.playlist.length} músicas de ${m.titulo} entraram na fila`); }
   const item = cantor2 ? { m, cantor, cantor2, ...(modoDupla && { dupla: true }) } : { m, cantor };
-  if (acao === 'cantar') { fila.unshift(item); tocarFila(); }
+  if (acao === 'cantar') cantarJa(item);
   else { entrarNaFila(item); renderFila(); const pos = fila.indexOf(item) + 1; avisar(`${m.titulo} entrou na fila${pos < fila.length ? `, em ${pos}º lugar (fila justa)` : ''}`); }
 }
 $('#formCantor').onsubmit = e => { e.preventDefault(); confirmarCantor(); };
@@ -1067,7 +1105,7 @@ $('#sortear').onclick = () => {
   const novas = visiveis().filter(m => !tocadas.has(m.codigo));
   const { cantor, m } = sortearVez(festa.pessoas, cantadas, novas.length ? novas : visiveis(), noite[0]?.cantor);
   const desafio = Math.random() < 0.4 ? DESAFIOS[Math.floor(Math.random() * DESAFIOS.length)] : null; // nem toda vez, para continuar surpresa
-  fila.unshift({ m, cantor, desafio }); tocarFila();
+  cantarJa({ m, cantor, desafio });
   avisar(desafio ? `Sorteio: ${cantor} canta ${m.titulo}. Com desafio!` : `Sorteio: ${cantor} canta ${m.titulo}`);
 };
 // destaques da noite: o mais aplaudido (reações dos celulares) e a música mais cantada na festa
@@ -1131,7 +1169,7 @@ function abrirPerfil(nome) {
 }
 $('#perfilMusicas').onclick = e => {
   const c = e.target.closest('[data-perfil-cantar]')?.dataset.perfilCantar, m = catalogo.find(x => x.codigo === c); if (!m) return;
-  $('#dlgPerfil').close(); fila.unshift({ m, cantor: $('#dlgPerfil').dataset.nome }); tocarFila();
+  $('#dlgPerfil').close(); cantarJa({ m, cantor: $('#dlgPerfil').dataset.nome });
 };
 function ranking(lista = historico) {
   const por = {};
@@ -1263,7 +1301,7 @@ $('#ranking').onclick = e => {
 };
 $('#listaHist').onclick = e => {
   const h = historico[e.target.closest('[data-denovo]')?.dataset.denovo]; if (!h) return;
-  fila.unshift({ m: catalogo.find(m => m.codigo === h.codigo), cantor: h.cantor }); tocarFila();
+  cantarJa({ m: catalogo.find(m => m.codigo === h.codigo), cantor: h.cantor });
 };
 $('#limparHist').onclick = () => { if (confirm('Apagar todo o histórico e o ranking? Isso não dá para desfazer.')) { historico = []; salvarHist(); avisar('Histórico apagado'); } };
 
@@ -1576,12 +1614,24 @@ function renderFila() {
   $('#listaFila').innerHTML = fila.length ? fila.map((f, i) => `
     <li class="item"><span class="pos">${i + 1}º</span>
       <span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}, ${i === 0 ? 'é a próxima' : `vez em ${textoEspera(esperaMin(i))}`}</small></span>
+      <button class="mini" data-mover="${i}" data-para="${i - 1}" title="Subir na fila" aria-label="Subir ${esc(f.m.titulo)} na fila" ${i ? '' : 'disabled'}>${ic('up')}</button>
+      <button class="mini" data-mover="${i}" data-para="${i + 1}" title="Descer na fila" aria-label="Descer ${esc(f.m.titulo)} na fila" ${i < fila.length - 1 ? '' : 'disabled'}>${ic('down')}</button>
       <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
     : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
   $('#comecar').hidden = $('#salvarPlaylist').hidden = !fila.length;
   renderFesta(); enviarEstado();
 }
-$('#listaFila').onclick = e => { const i = e.target.closest('[data-tirar]')?.dataset.tirar; if (i != null) { fila.splice(+i, 1); renderFila(); } };
+$('#listaFila').onclick = e => {
+  const { tirar, mover, para } = e.target.closest('button')?.dataset ?? {};
+  if (tirar != null) { fila.splice(+tirar, 1); renderFila(); }
+  if (mover != null) { fila.splice(+para, 0, ...fila.splice(+mover, 1)); renderFila(); }
+};
+// canta já; se alguém está no palco (a lista continua à mão quando a TV está em outra janela), entra na fila sem cortar a música
+function cantarJa(item) {
+  if ($('#palco').hidden) { fila.unshift(item); return tocarFila(); }
+  entrarNaFila(item); renderFila(); avisar(`${item.m.titulo} entrou na fila: já tem alguém cantando.`);
+}
+const palcoOcupado = () => !$('#palco').hidden && (avisar('Espere a música terminar para fazer isso.', true), true);
 $('#comecar').onclick = $('#comecarFaixa').onclick = () => fila.length && tocarFila();
 
 // ---------- Adicionar música ----------
@@ -2031,6 +2081,7 @@ function paraNotas(amostras) {
 }
 console.assert(JSON.stringify(paraNotas([...Array(30)].map((_, i) => ({ t: i / 60, f: 220 })).concat([...Array(30)].map((_, i) => ({ t: 0.6 + i / 60, f: 330 })), [{ t: 2, f: 500 }])).map(n => n.f)) === '[220,330]', 'paraNotas');
 async function gravarMelodia(m) {
+  if (palcoOcupado()) return;
   if (!mic) try { await ligarMic(); } catch { return avisar('Para gravar a melodia, o microfone precisa estar ligado.', true); }
   fila.unshift({ m, cantor: 'Gravando a melodia', gravar: true }); tocarFila();
   avisar('Cante a música inteira bem afinado. Isso vira a referência da nota.');
@@ -2507,25 +2558,88 @@ $('#maisPalco').onclick = () => folha('Opções', [
   { rotulo: ['Letra maior', 'Letra enorme', 'Letra no tamanho normal'][tamLetra], icone: 'plus', fn: () => { tamLetra = (tamLetra + 1) % 3; gravar('tamLetra', tamLetra); aplicarVisual(); } },
   { rotulo: contraste ? 'Desligar alto contraste' : 'Alto contraste', icone: 'note', fn: () => { contraste = !contraste; gravar('contraste', contraste); aplicarVisual(); } },
   { rotulo: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', icone: 'expand', fn: telaCheia },
-  { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
+  acaoTv(),
 ]);
 
 // ---------- TV ----------
-// Um clique: se a TV é uma segunda tela (HDMI/tela estendida), abre o palco em tela cheia direto nela (Chrome/Edge).
+// A TV é outra janela, só para assistir: uma cópia do palco e da tela de espera. O app (som, fila, controles) continua aqui.
+var tv = null, timerTvVideo, timerMexeu; // var e function: renderEspera pode rodar antes desta linha, ao abrir o app
+function tvAberta() { return !!tv && !tv.closed; }
 async function enviarTv() {
-  if (document.fullscreenElement) return document.exitFullscreen(); // clicar de novo traz de volta
-  const alvo = atual ? $('#palco') : document.documentElement;
+  if (tvAberta()) return tv.focus();
   if (window.screen.isExtended && window.getScreenDetails) {
     try {
       const d = await window.getScreenDetails(); // na 1ª vez o navegador pede permissão para usar as telas
-      const tv = d.screens.filter(t => t !== d.currentScreen).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      if (tv) return await alvo.requestFullscreen({ screen: tv });
-    } catch (e) { console.warn('Não consegui abrir na TV.', e); }
+      const t = d.screens.filter(t => t !== d.currentScreen).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      if (t) return abrirJanelaTv(`left=${t.availLeft},top=${t.availTop},width=${t.availWidth},height=${t.availHeight},fullscreen`);
+    } catch (e) { console.warn('Não consegui achar a TV.', e); }
   }
-  $('#dlgTv').showModal(); // sem segunda tela: mostra como espelhar/transmitir
+  $('#dlgTv').showModal(); // sem segunda tela: mostra como ligar a TV e deixa abrir a janela à mão
 }
+function abrirJanelaTv(onde) {
+  if (tvAberta()) return tv.focus();
+  tv = open('', 'cantoriaTv', `popup,${onde}`);
+  if (!tv) return avisar('O navegador bloqueou a janela da TV. Permita janelas (pop-ups) para este site na barra de endereço e clique de novo.', true);
+  if (document.fullscreenElement) document.exitFullscreen();
+  const d = tv.document; d.title = 'Cantoria na TV'; d.documentElement.lang = 'pt-BR';
+  d.head.replaceChildren(...[...document.querySelectorAll('head > style, head > link[rel=stylesheet]')].map(n => d.importNode(n, true)));
+  d.body.replaceChildren(d.importNode($('body > svg'), true), copiaTv($('#palco'), d), copiaTv($('#espera'), d));
+  const cheia = d.createElement('button'); cheia.id = 'tvCheia'; cheia.className = 'botao forte'; cheia.textContent = 'Tela cheia';
+  cheia.onclick = d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen();
+  d.body.append(cheia);
+  const mexeu = () => { d.body.classList.add('mexeu'); clearTimeout(timerMexeu); timerMexeu = setTimeout(() => d.body.classList.remove('mexeu'), 5000); };
+  d.onpointermove = mexeu;
+  document.body.classList.add('com-tv'); $('#tvTopo').setAttribute('aria-pressed', true);
+  espelho.observe($('#palco'), { subtree: true, childList: true, attributes: true, characterData: true });
+  espelho.observe($('#espera'), { subtree: true, childList: true, attributes: true, characterData: true });
+  espelho.observe(document.body, { attributes: true }); espelho.observe(document.documentElement, { attributes: true });
+  renderEspera(); espelharTv(); mexeu();
+  clearInterval(timerTvVideo); timerTvVideo = setInterval(acertarVideoTv, 250);
+  abrirControleTV({ mostrar: false }); // para o QR code aparecer na TV entre as músicas
+}
+function fecharTv() {
+  if (!tv) return;
+  clearInterval(timerTvVideo); clearTimeout(timerMexeu); espelho.disconnect();
+  if (!tv.closed) tv.close();
+  tv = null; document.body.classList.remove('com-tv'); $('#tvTopo').setAttribute('aria-pressed', false);
+  renderEspera(); acordarPalco(); syncBarra();
+}
+const foraDaTv = n => n.nodeType === 1 && n.matches('.dock, .reacao'); // botões não vão; reações são desenhadas direto na TV
+function copiaTv(no, d) { const c = d.importNode(no, true); c.querySelectorAll('.dock, .reacao').forEach(n => n.remove()); return c; }
+function igualar(de, para) { // deixa a cópia igual ao original mexendo só no que mudou (não reinicia vídeo nem animações)
+  if (de.nodeName !== para.nodeName) return para.replaceWith(copiaTv(de, para.ownerDocument));
+  if (de.nodeType !== 1) { if (de.data !== para.data) para.data = de.data; return; }
+  for (const { name, value } of de.attributes) if (para.getAttribute(name) !== value) para.setAttribute(name, value);
+  for (const { name } of [...para.attributes]) if (!de.hasAttribute(name)) para.removeAttribute(name);
+  if (de.id === 'contagem' && de.textContent !== para.textContent) return para.replaceChildren(...[...de.childNodes].map(n => para.ownerDocument.importNode(n, true))); // nó novo: o 3, 2, 1 pulsa a cada número
+  const a = [...de.childNodes].filter(n => !foraDaTv(n)), b = [...para.childNodes].filter(n => !foraDaTv(n));
+  b.slice(a.length).forEach(n => n.remove());
+  a.forEach((n, i) => b[i] ? igualar(n, b[i]) : para.append(copiaTv(n, para.ownerDocument)));
+}
+function espelharTv() {
+  if (!tvAberta()) return;
+  const d = tv.document, mexeu = d.body.classList.contains('mexeu');
+  d.documentElement.className = document.documentElement.className;
+  d.body.className = `tv${modoCrianca ? ' crianca' : ''}${mexeu ? ' mexeu' : ''}`; d.body.dataset.tema = document.body.dataset.tema ?? '';
+  for (const id of ['#palco', '#espera']) igualar($(id), d.querySelector(id));
+  acertarVideoTv();
+}
+const espelho = new MutationObserver(espelharTv);
+// o vídeo da TV é mudo (o som sai do app) e acompanha o daqui: diferença pequena se ajusta na velocidade, sem engasgar; grande, pula
+function acertarVideoTv() {
+  if (!tvAberta()) return fecharTv(); // fecharam a janela: volta ao normal, a música continua
+  const a = $('#player'), v = tv.document.querySelector('#player'); v.muted = true;
+  if (a.hidden) return v.pause();
+  const falta = a.currentTime - v.currentTime;
+  if (v.readyState && !v.seeking && Math.abs(falta) > (a.paused ? 0.05 : 1)) v.currentTime = a.currentTime;
+  v.playbackRate = Math.abs(falta) < 0.03 ? 1 : Math.max(0.75, Math.min(1.5, 1 + falta));
+  if (a.paused !== v.paused) a.paused ? v.pause() : v.play().catch(() => {});
+}
+['play', 'pause', 'seeked'].forEach(ev => $('#player').addEventListener(ev, () => { if (tvAberta()) acertarVideoTv(); }));
+addEventListener('pagehide', fecharTv);
+const acaoTv = () => tvAberta() ? { rotulo: 'Fechar a TV', icone: 'close', fn: fecharTv } : { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv };
 $('#tvTopo').onclick = () => folha('TV e controle', [
-  { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv },
+  acaoTv(),
   { rotulo: 'Controlar pelo celular', icone: 'queue', fn: abrirControleTV },
   { rotulo: ler('codigoCasa', '') ? 'Imprimir o QR fixo da parede' : 'QR fixo para colar na parede', icone: 'download', fn: () => qrDaParede(false) },
   ...(ler('codigoCasa', '') ? [
@@ -2535,7 +2649,8 @@ $('#tvTopo').onclick = () => folha('TV e controle', [
   { rotulo: 'Tela de espera (fila e placar na TV)', icone: 'trophy', fn: () => { esperaLigada = true; renderEspera(); } },
   { rotulo: 'Usar este aparelho como controle', icone: 'play', fn: () => { $('#entrarCodigo').value = ''; $('#dlgEntrar').showModal(); } },
 ]);
-$('#tvCheia').onclick = () => { $('#dlgTv').close(); telaCheia(); };
+$('#tvCheiaAqui').onclick = () => { $('#dlgTv').close(); telaCheia(); };
+$('#tvJanela').onclick = () => { $('#dlgTv').close(); abrirJanelaTv('width=1280,height=720'); };
 
 // ---------- App instalável e sem internet (só funciona quando o app vem de um endereço http/https) ----------
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Modo sem internet indisponível.', e));
@@ -2573,7 +2688,7 @@ const plural = n => `${n} celular${n > 1 ? 'es' : ''} já ${n > 1 ? 'entraram' :
 var esperaLigada = false, qrSvg = ''; // var: renderEspera pode rodar antes desta linha, ao abrir o app
 function renderEspera() {
   const el = $('#espera'); if (!el) return;
-  el.hidden = !esperaLigada || !$('#palco').hidden;
+  el.hidden = !(esperaLigada || tvAberta()) || !$('#palco').hidden;
   if (el.hidden) return;
   $('#espFila').innerHTML = fila.length ? fila.slice(0, 8).map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span></li>`).join('')
     + (fila.length > 8 ? `<li class="vazio">e mais ${fila.length - 8}</li>` : '')
@@ -2693,9 +2808,12 @@ function mostrarReacao(emoji) {
   if (!REACOES.includes(emoji) || $('#palco').hidden) return;
   const agora = Date.now(); reacoesRecentes = reacoesRecentes.filter(t => agora - t < 1000);
   if (reacoesRecentes.length >= 15) return; reacoesRecentes.push(agora);
-  const el = document.createElement('span');
-  el.className = 'reacao'; el.textContent = emoji; el.style.left = `${8 + Math.random() * 84}%`;
-  $('#palco').append(el); setTimeout(() => el.remove(), 2700);
+  const esquerda = `${8 + Math.random() * 84}%`;
+  for (const d of [document, tvAberta() && tv.document]) if (d) {
+    const el = d.createElement('span');
+    el.className = 'reacao'; el.textContent = emoji; el.style.left = esquerda;
+    d.querySelector('#palco').append(el); setTimeout(() => el.remove(), 2700);
+  }
   if (festa && atual && !atual.amostras) { const k = quem(atual.item); festa.reacoes = festa.reacoes || {}; festa.reacoes[k] = (festa.reacoes[k] || 0) + 1; gravar('festa', festa); } // conta para o "mais aplaudido"
 }
 // votação do público: abre no fim da música se há celular conectado; um voto por celular
