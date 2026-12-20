@@ -263,6 +263,7 @@
   @media (max-width:760px) { .esp-corpo { grid-template-columns:1fr; } }
   #espera h2 { font-size:clamp(1.2rem,2.4vw,2.2rem); margin:0 0 10px; }
   #espera .lista .item { font-size:clamp(1rem,1.9vw,1.7rem); }
+  .sub-ranking { margin:18px 0 8px; font-size:1.05rem; } .sub-ranking small { font-weight:500; color:var(--apagado); }
   #espPlacarBox { margin-top:clamp(16px,3vw,40px); }
   #espEntrar { background:var(--sup); border-radius:28px; padding:clamp(16px,3vw,40px); text-align:center; }
   #espQR { width:min(100%,340px); margin:0 auto; padding:12px; border-radius:18px; background:#fff; }
@@ -558,7 +559,10 @@
   <section id="historico" hidden>
     <h2>Ranking</h2>
     <div class="linha-botoes"><button class="botao" id="retroMes">Retrospectiva do mês</button><button class="botao" id="retroAno">Retrospectiva do ano</button></div>
+    <h3 class="sub-ranking">Solo <small>(sozinho ou em batalha)</small></h3>
     <ol class="lista" id="ranking"></ol>
+    <h3 class="sub-ranking">Duplas</h3>
+    <ol class="lista" id="rankingDuplas"></ol>
     <h2>Histórico</h2>
     <ul class="lista" id="listaHist"></ul>
     <p class="rodape-lista"><button class="botao" id="limparHist">Limpar histórico</button></p>
@@ -1109,7 +1113,7 @@ function salvarHist() { gravar('historico', historico); renderHist(); renderFest
 let festa = ler('festa', null); // { inicio, pessoas: [] } enquanto há uma festa
 const salvarFesta = () => { gravar('festa', festa); renderFesta(); };
 const daNoite = () => festa ? historico.filter(h => h.quando >= festa.inicio) : [];
-const placarNoite = () => ranking(daNoite()).map(r => ({ ...r, soma: r.soma + r.bonus })).sort((a, b) => b.soma - a.soma || b.melhor - a.melhor); // vence quem soma mais pontos
+const placarNoite = () => ranking(daNoite(), true).map(r => ({ ...r, soma: r.soma + r.bonus })).sort((a, b) => b.soma - a.soma || b.melhor - a.melhor); // vence quem soma mais pontos
 function renderFesta() {
   if (!$('#festaAtiva')) return;
   $('#festaInicio').hidden = !!festa; $('#festaAtiva').hidden = !festa;
@@ -1221,10 +1225,11 @@ $('#perfilMusicas').onclick = e => {
   const c = e.target.closest('[data-perfil-cantar]')?.dataset.perfilCantar, m = catalogo.find(x => x.codigo === c); if (!m) return;
   $('#dlgPerfil').close(); cantarJa({ m, cantor: $('#dlgPerfil').dataset.nome });
 };
-function ranking(lista = historico) {
+function ranking(lista = historico, comDuplas = false) { // a nota de dupla só conta no placar da festa e no ranking de duplas
   const por = {};
   for (const h of lista) {
     const nome = (h.cantor || '').trim();
+    if (h.dupla && !comDuplas) continue;
     if (!nome || h.nota == null) continue; // sem nome ou sem microfone não entra
     const r = por[nome.toLowerCase()] ??= { nome, melhor: -1, musica: '', soma: 0, n: 0 };
     if (h.nota > r.melhor) { r.melhor = h.nota; r.musica = h.titulo; }
@@ -1233,6 +1238,12 @@ function ranking(lista = historico) {
   return Object.values(por).map(r => ({ ...r, media: Math.round(r.soma / r.n) }))
     .sort((a, b) => b.melhor - a.melhor || b.media - a.media || b.n - a.n);
 }
+// cada apresentação em dupla gera uma entrada por pessoa: conta só a de quem vem primeiro no alfabeto, com o par como nome
+const rankingDuplas = (lista = historico) => ranking(lista.filter(h => h.dupla && (h.cantor || '').trim().toLowerCase() <= h.dupla.trim().toLowerCase())
+  .map(h => ({ ...h, cantor: `${h.cantor.trim()} e ${h.dupla.trim()}`, dupla: undefined })));
+console.assert((d => d.length === 1 && d[0].nome === 'Ana e Beto' && d[0].n === 2 && d[0].melhor === 90 && ranking(d.h).length === 1)(
+  Object.assign(rankingDuplas([{ cantor: 'Beto', dupla: 'Ana', nota: 90 }, { cantor: 'Ana', dupla: 'Beto', nota: 90 }, { cantor: 'Ana', dupla: 'Beto', nota: 70 }, { cantor: 'Beto', dupla: 'Ana', nota: 70 }]),
+    { h: [{ cantor: 'Ana', dupla: 'Beto', nota: 90 }, { cantor: 'Cris', nota: 50 }] })), 'rankingDuplas');
 console.assert(ranking([{ cantor: 'Ana', nota: 80, titulo: 'A' }, { cantor: 'ana ', nota: 95, titulo: 'B' }, { cantor: 'Beto', nota: 95, titulo: 'C' }, { cantor: 'Beto', nota: 40 }, { cantor: '', nota: 100 }, { cantor: 'Cris', nota: null }])
   .map(r => `${r.nome}:${r.melhor}:${r.musica}:${r.media}:${r.n}`).join() === 'Ana:95:B:88:2,Beto:95:C:68:2', 'ranking');
 // medalhas: calculadas do histórico na hora, nada novo é guardado
@@ -1336,6 +1347,12 @@ function renderHist() {
         ${(md => md.length ? `<button class="medalhas" data-medalhas="${esc(r.nome)}" aria-label="Ver as ${md.length} medalhas de ${esc(r.nome)}">${md.map(m => m.e).join(' ')}</button>` : '')(medalhas(r.nome))}</span>
       <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
     : '<li class="vazio">O ranking começa quando alguém cantar com o nome preenchido e o microfone ligado.</li>';
+  const rd = rankingDuplas();
+  $('#rankingDuplas').innerHTML = rd.length ? rd.map((r, i) => `
+    <li class="item"><span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}º</span>
+      <span class="textos"><b>${esc(r.nome)}</b><small>Melhor nota em ${esc(r.musica)}, média ${r.media}, ${r.n} música${r.n > 1 ? 's' : ''} juntas</small></span>
+      <span class="placar" title="Maior nota">${r.melhor}</span></li>`).join('')
+    : '<li class="vazio">As duplas aparecem aqui quando duas pessoas cantarem juntas com o microfone ligado.</li>';
   $('#listaHist').innerHTML = historico.length ? historico.map((h, i) => `
     <li class="item"><span class="pos" title="Nota">${h.nota ?? '–'}</span>
       <span class="textos"><b>${esc(h.titulo)}</b><small>${esc(h.cantor || 'Sem nome')}${h.dupla ? ` em dupla com ${esc(h.dupla)}` : ''}, ${quando(h.quando)}${h.publico ? `, público ${String(h.publico).replace('.', ',')} ★` : ''}</small></span>
