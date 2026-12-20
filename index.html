@@ -48,7 +48,8 @@
 
   main { max-width:760px; margin:0 auto; padding:4px 20px 24px; }
   .botao.contorno { background:none; box-shadow:inset 0 0 0 2px var(--linha); } .botao.contorno:hover { box-shadow:inset 0 0 0 2px var(--apagado); }
-  @media (max-width:420px) { #ajudaTopo span { display:none; } #ajudaTopo { width:46px; padding:0; } }
+  @media (max-width:560px) { :is(#ajudaTopo, #maisMusica) span { display:none; } :is(#ajudaTopo, #maisMusica) { width:46px; padding:0; } .topo { gap:8px; padding-left:14px; padding-right:14px; } .topo [data-qr] { padding:0 14px; } }
+  @media (max-width:420px) { #ajudaTopo { display:none; } } /* o Guia também está na tela inicial */
   .chamada { margin:18px 0 18px; font-weight:800; font-size:clamp(2.2rem,9vw,3.6rem); line-height:.98; letter-spacing:-.04em; }
   h2 { margin:26px 0 12px; font-weight:800; font-size:clamp(1.7rem,5vw,2.1rem); letter-spacing:-.035em; }
 
@@ -143,6 +144,7 @@
   .arte-mini .ic { position:absolute; opacity:0; transform:scale(.6); transition:opacity .15s, transform .15s; } .arte-mini span { transition:opacity .15s; }
   .principal:is(:hover, :focus-visible) .arte-mini .ic { opacity:1; transform:none; } .principal:is(:hover, :focus-visible) .arte-mini span { opacity:0; }
   .principal:active .arte-mini { transform:scale(.9); }
+  @media (max-width:560px) { .blocos .item { padding:6px 4px 6px 8px; gap:0; } .blocos .mini { width:36px; } .blocos .principal { gap:10px; } .arte-mini { width:46px; height:46px; } .mus-grade { gap:2px; } }
   .mini.pulou .ic { animation:pulinho .35s ease-out; } @keyframes pulinho { 45% { transform:scale(1.45); } }
   .mini.na-fila { color:var(--menta); }
   .grade-generos { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
@@ -252,7 +254,7 @@
   dialog .chip { border-color:rgba(246,239,227,.2); }
   dialog ul { padding-left:20px; } dialog li { margin-bottom:10px; }
   .recentes { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
-  #ctlCodigo { margin:6px 0; font-weight:800; font-size:clamp(3.4rem,14vw,5rem); letter-spacing:.12em; color:var(--mostarda); text-align:center; }
+  #ctlCodigo { margin:6px 0; font-weight:800; line-height:1.1; font-size:clamp(2.4rem,9vw,3.2rem); letter-spacing:.12em; color:var(--mostarda); text-align:center; }
   #espera { position:fixed; inset:0; z-index:4; overflow:auto; display:grid; grid-template-rows:auto 1fr; gap:clamp(16px,3vw,40px); padding:clamp(16px,3vw,48px);
     background:radial-gradient(ellipse at 50% -10%, rgba(242,179,61,.18), transparent 60%) var(--fundo); }
   .esp-topo { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -268,7 +270,7 @@
   #espCodigo { margin:14px 0 4px; font-weight:800; font-size:clamp(2.4rem,7vw,6rem); letter-spacing:.14em; color:var(--mostarda); line-height:1; }
   #espUrl { color:var(--apagado); }
   #espUrl b { word-break:break-all; color:var(--creme); }
-  #ctlQR { width:200px; margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
+  #ctlQR { width:min(100%, 46vh, 400px); margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
   #ctlQR svg { display:block; width:100%; height:auto; }
   #ctlUrl { text-align:center; word-break:break-all; }
   #entrarCodigo { text-transform:uppercase; letter-spacing:.3em; text-align:center; font-size:1.6rem; font-weight:800; }
@@ -401,7 +403,7 @@
   /* com a TV aberta em outra janela, o palco vira um painel ao lado e o resto do app continua livre */
   body.com-tv #espera { display:none; }
   body.com-tv #palco { left:auto; width:380px; border-left:1px solid var(--linha); z-index:5; }
-  body.com-tv #palco .palco-topo { padding:14px 16px; background:none; }
+  body.com-tv #palco .palco-topo { padding:14px 16px; background:none; } body.com-tv #palco [data-qr] { display:none; } /* o do topo do app está à vista */
   body.com-tv #palco .palco-centro { position:relative; inset:auto; padding:0 16px; background:none; }
   body.com-tv #palco #player { height:auto; max-height:40vh; aspect-ratio:16/9; border-radius:14px; background:#000; }
   body.com-tv #palco .dock { padding:16px 12px 20px; background:none; }
@@ -422,12 +424,16 @@
   #tvTopo[aria-pressed=true] { background:var(--menta); color:#0b2620; }
   .mini:disabled { opacity:.25; cursor:default; }
   /* a janela da TV (mesmo estilo do app, só para assistir) */
-  body.tv { padding:0; overflow:hidden; }
+  html:has(> body.tv) { font-size:clamp(16px,1.7vw,70px); } /* para ler do sofá */
+  body.tv { padding:0; overflow:hidden; font-size:1rem; }
   body.tv :is(#sair, .palco-topo button, .esp-topo .linha-botoes, #espComecar, #notaAcoes, #notaGravacao, #notaBarra, #cumpriu, #gravando) { display:none; }
   body.tv #espEntrar:has(#espLigar) { display:none; }
+  body.tv .pos { width:2.4em; } body.tv #espEntrar { padding:3vh; } body.tv #espQR { width:min(100%,40vh); } body.tv #espCodigo { margin-top:1.5vh; font-size:8vh; } body.tv #espUrl { margin:1vh 0 0; font-size:.9em; } body.tv #notaTempo { width:auto; } body.tv #notaFoto .avatar { width:6rem; height:6rem; } body.tv .botao { padding:.6em 1.4em; }
   body.tv #palco { grid-template-rows:auto 1fr; }
   body.tv #palco.so-video .palco-topo { display:none; } /* a letra do vídeo não fica coberta */
   body.tv #palco:not(.so-video) { padding-bottom:4vh; }
+  #tvQr { position:fixed; right:3vh; top:3vh; z-index:30; display:grid; justify-items:center; width:38vh; padding:2vh; border-radius:3vh; background:#fff; color:var(--escuro); font-size:3.4vh; line-height:1.15; box-shadow:0 2vh 6vh rgba(0,0,0,.5); animation:subir .3s ease-out; }
+  #tvQr svg { display:block; width:100%; height:auto; } #tvQr span { font-weight:800; letter-spacing:.14em; }
   #tvCheia { position:fixed; left:50%; bottom:5vh; z-index:40; transform:translateX(-50%); font-size:1.3rem; }
   body.tv:not(.mexeu) { cursor:none; } body.tv:not(.mexeu) #tvCheia { display:none; }
   @media (display-mode:fullscreen) { #tvCheia { display:none; } }
@@ -456,6 +462,7 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v2M14 20h2M19.5 19.5h.5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
@@ -467,7 +474,8 @@
   <button class="botao" id="instalar" hidden>Instalar app</button>
   <button class="botao contorno" id="ajudaTopo" title="Guia de uso" aria-label="Guia de uso"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Guia</span></button>
   <button class="redondo" id="tvTopo" title="Enviar para a TV" aria-label="Enviar para a TV"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg></button>
-  <button class="botao forte" data-aba="adicionar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
+  <button class="botao contorno" id="maisMusica" data-aba="adicionar" aria-label="Adicionar música"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Música</span></button>
+  <button class="botao forte" data-qr title="Mostrar o QR code para entrar na fila pelo celular"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg>Entrar na fila</button>
 </header>
 
 <div id="bandeirinhas" aria-hidden="true" hidden></div>
@@ -486,7 +494,7 @@
     <div class="atalhos">
       <button class="atalho" data-aba="fila"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg><b>Modo festa</b><small>Sorteio e placar da noite</small></button>
       <button class="atalho" id="atalhoControle"><svg class="ic" aria-hidden="true"><use href="#i-queue"/></svg><b>Fila pelo celular</b><small>Cada um entra pelo QR code</small></button>
-      <button class="atalho" id="atalhoTv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><b>Levar para a TV</b><small>Palco e tela de espera</small></button>
+      <button class="atalho" id="atalhoTv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><b>Levar para a TV</b><small>O show lá, os controles aqui</small></button>
       <button class="atalho" id="atalhoGuia"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><b>Guia</b><small>Como usar cada parte</small></button>
     </div>
     <div class="linha-botoes"><button class="tema-chip" id="temaBtn"></button><button class="tema-chip" id="criancaBtn"></button></div>
@@ -621,6 +629,7 @@
       <span id="proxInfo"></span>
       <span id="gravando" hidden>● Gravando</span>
     </div>
+    <button class="botao forte" data-qr title="Mostrar o QR code para entrar na fila pelo celular"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg>Entrar na fila</button>
     <button class="redondo" id="sair" title="Sair do palco" aria-label="Sair do palco"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="palco-centro">
@@ -707,10 +716,10 @@
 </div></dialog>
 
 <dialog id="dlgControle" aria-labelledby="ctlTitulo"><div class="dentro">
-  <h3 id="ctlTitulo">Controlar pelo celular</h3>
-  <p class="dica">No celular, leia o QR code ou abra o Cantoria, toque em Usar como controle e digite o código:</p>
-  <p id="ctlCodigo"></p>
+  <h3 id="ctlTitulo">Entre na fila pelo celular</h3>
+  <p class="dica">Aponte a câmera do celular, escolha sua música e entre na fila.</p>
   <div id="ctlQR"></div>
+  <p id="ctlCodigo"></p>
   <p class="dica" id="ctlUrl"></p>
   <p class="dica" id="ctlConectados">Esperando um celular…</p>
   <p><button class="botao forte" id="ctlConvidar">Convidar pelo WhatsApp</button></p>
@@ -730,9 +739,9 @@
   <details><summary>Cantar uma música</summary>
     <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre. Na aba <b>Músicas</b> do menu, a lista fica separada por A–Z, artistas, gêneros, mais cantadas, novas e favoritas.</p></details>
   <details><summary>Fila de cantores</summary>
-    <p>O <b>＋</b> de uma música põe alguém na fila. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. Com a <b>Fila justa</b> ligada, o app intercala as pessoas: quem já tem música na fila espera os outros terem a sua vez. Dá para salvar a fila como <b>playlist</b>.</p></details>
+    <p>O <b>＋</b> de uma música põe alguém na fila e vira ✓ enquanto ela espera. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. As setas mudam a ordem. Com a <b>Fila justa</b> ligada, o app intercala as pessoas: quem já tem música na fila espera os outros terem a sua vez. Dá para salvar a fila como <b>playlist</b>.</p></details>
   <details><summary>Durante a música (palco)</summary>
-    <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo.</li>
+    <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo. Nos vídeos que já têm a letra na imagem, os botões somem depois de 3 segundos: mexa o mouse ou toque na tela para eles voltarem.</li>
       <li><b>Tom − e +</b> deixam a música mais grave ou mais aguda. O app lembra o tom de cada música.</li>
       <li>No <b>⋯</b>: gravar a apresentação, ensaiar uma linha difícil (repete e mostra se a voz está acima ou abaixo), eco, <b>volume da música</b>, letra maior, alto contraste, tela cheia e TV.</li>
       <li>A letra acende <b>palavra por palavra</b>: cante a palavra que está acendendo.</li></ul></details>
@@ -746,8 +755,8 @@
       <li><b>Modo criança:</b> o botão 🧸 na tela inicial mostra só as músicas infantis, deixa a letra maior e troca a nota por estrelas (sempre carinhosas).</li>
       <li>Ao <b>encerrar a festa</b>, aparecem o campeão, o <b>mais aplaudido</b> (quem recebeu mais reações pelos celulares) e a <b>música da noite</b>.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
-    <ul><li>No botão de <b>TV</b> do topo: enviar o palco para a TV, ligar a <b>tela de espera</b> (fila, placar e QR code) e o <b>controle pelo celular</b>.</li>
-      <li>Com o controle ligado, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
+    <ul><li>No botão de <b>TV</b> do topo, toque em <b>Enviar para a TV</b>: o show abre em outra janela, na TV, e este aparelho vira a mesa de controle. Durante a música dá para procurar outras, mexer na fila, pausar e mudar o tom sem aparecer na TV. Entre as músicas, a TV mostra a fila, o placar e o QR code. Para voltar, toque em <b>Fechar a TV</b>.</li>
+      <li>O botão amarelo <b>Entrar na fila</b> mostra o QR code bem grande (na TV também). Com ele, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
       <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li>
       <li>Na janela do controle, <b>Convidar pelo WhatsApp</b> manda o link pronto para o grupo da família.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
@@ -2645,17 +2654,19 @@ function abrirJanelaTv(onde) {
   tv = open('', 'cantoriaTv', `popup,${onde}`);
   if (!tv) return avisar('O navegador bloqueou a janela da TV. Permita janelas (pop-ups) para este site na barra de endereço e clique de novo.', true);
   if (document.fullscreenElement) document.exitFullscreen();
-  const d = tv.document; d.title = 'Cantoria na TV'; d.documentElement.lang = 'pt-BR';
-  d.head.replaceChildren(...[...document.querySelectorAll('head > style, head > link[rel=stylesheet]')].map(n => d.importNode(n, true)));
+  const d = tv.document, estilos = [...document.querySelectorAll('head > style, head > link[rel=stylesheet]')].map(n => n.outerHTML).join('');
+  d.write(`<!doctype html><html lang="pt-BR"><head><title>Cantoria na TV</title>${estilos}</head><body class="tv"></body></html>`); d.close();
   d.body.replaceChildren(d.importNode($('body > svg'), true), copiaTv($('#palco'), d), copiaTv($('#espera'), d));
   const cheia = d.createElement('button'); cheia.id = 'tvCheia'; cheia.className = 'botao forte'; cheia.textContent = 'Tela cheia';
   cheia.onclick = d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen();
-  d.body.append(cheia);
+  const qr = d.createElement('div'); qr.id = 'tvQr'; qr.hidden = true;
+  d.body.append(qr, cheia);
   const mexeu = () => { d.body.classList.add('mexeu'); clearTimeout(timerMexeu); timerMexeu = setTimeout(() => d.body.classList.remove('mexeu'), 5000); };
   d.onpointermove = mexeu;
   document.body.classList.add('com-tv'); $('#tvTopo').setAttribute('aria-pressed', true);
   espelho.observe($('#palco'), { subtree: true, childList: true, attributes: true, characterData: true });
   espelho.observe($('#espera'), { subtree: true, childList: true, attributes: true, characterData: true });
+  espelho.observe($('#dlgControle'), { attributes: true });
   espelho.observe(document.body, { attributes: true }); espelho.observe(document.documentElement, { attributes: true });
   renderEspera(); espelharTv(); mexeu();
   clearInterval(timerTvVideo); timerTvVideo = setInterval(acertarVideoTv, 250);
@@ -2669,7 +2680,7 @@ function fecharTv() {
   renderEspera(); acordarPalco(); syncBarra();
 }
 const foraDaTv = n => n.nodeType === 1 && n.matches('.dock, .reacao'); // botões não vão; reações são desenhadas direto na TV
-function copiaTv(no, d) { const c = d.importNode(no, true); c.querySelectorAll('.dock, .reacao').forEach(n => n.remove()); return c; }
+function copiaTv(no, d) { const c = d.importNode(no, true); c.querySelectorAll?.('.dock, .reacao').forEach(n => n.remove()); return c; }
 function igualar(de, para) { // deixa a cópia igual ao original mexendo só no que mudou (não reinicia vídeo nem animações)
   if (de.nodeName !== para.nodeName) return para.replaceWith(copiaTv(de, para.ownerDocument));
   if (de.nodeType !== 1) { if (de.data !== para.data) para.data = de.data; return; }
@@ -2686,6 +2697,9 @@ function espelharTv() {
   d.documentElement.className = document.documentElement.className;
   d.body.className = `tv${modoCrianca ? ' crianca' : ''}${mexeu ? ' mexeu' : ''}`; d.body.dataset.tema = document.body.dataset.tema ?? '';
   for (const id of ['#palco', '#espera']) igualar($(id), d.querySelector(id));
+  const qr = d.querySelector('#tvQr'), html = qrSvg && `${qrSvg}<b>Entre na fila</b><span>${esc(codigoTV)}</span>`;
+  qr.hidden = !html || !$('#dlgControle').open || $('#palco').hidden; // entre as músicas a tela de espera já mostra o QR
+  if (qr.dataset.codigo !== codigoTV + !!qrSvg) { qr.dataset.codigo = codigoTV + !!qrSvg; qr.innerHTML = html; }
   acertarVideoTv();
 }
 const espelho = new MutationObserver(espelharTv);
@@ -2704,7 +2718,7 @@ addEventListener('pagehide', fecharTv);
 const acaoTv = () => tvAberta() ? { rotulo: 'Fechar a TV', icone: 'close', fn: fecharTv } : { rotulo: 'Enviar para a TV', icone: 'tv', fn: enviarTv };
 $('#tvTopo').onclick = () => folha('TV e controle', [
   acaoTv(),
-  { rotulo: 'Controlar pelo celular', icone: 'queue', fn: abrirControleTV },
+  { rotulo: 'Mostrar o QR code para entrar na fila', icone: 'qr', fn: () => abrirControleTV() },
   { rotulo: ler('codigoCasa', '') ? 'Imprimir o QR fixo da parede' : 'QR fixo para colar na parede', icone: 'download', fn: () => qrDaParede(false) },
   ...(ler('codigoCasa', '') ? [
     { rotulo: 'Trocar o código do QR fixo', icone: 'queue', fn: () => qrDaParede(true) },
@@ -2756,7 +2770,7 @@ function renderEspera() {
   if (el.hidden) return;
   $('#espFila').innerHTML = fila.length ? fila.slice(0, 8).map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(quem(f))}</b><small>${esc(f.m.titulo)}</small></span></li>`).join('')
     + (fila.length > 8 ? `<li class="vazio">e mais ${fila.length - 8}</li>` : '')
-    : '<li class="vazio">A fila está vazia. Escolha uma música pelo celular ou aqui na TV.</li>';
+    : '<li class="vazio">A fila está vazia. Aponte a câmera do celular para o QR code e escolha a sua música.</li>';
   $('#espComecar').hidden = !fila.length;
   const pl = festa ? placarNoite().slice(0, 5) : [];
   $('#espPlacarBox').hidden = !pl.length;
@@ -2775,27 +2789,31 @@ $('#espera').onclick = e => {
 };
 let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
 const novoCodigo = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETRAS[b % LETRAS.length]).join('');
-async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (QR fixo, ao abrir o app)
+let ligandoTV = null; // dois pedidos ao mesmo tempo (abrir a TV e tocar no QR) usam a mesma ligação
+const ligarControle = () => ligandoTV ??= (async () => {
+  codigoTV = ler('codigoCasa', '') || novoCodigo(4); // com QR fixo, o código da casa não muda
+  try {
+    const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
+    c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
+    await assinar(c); canalTV = c; celulares = 0;
+  } catch (e) { console.warn(e); codigoTV = ''; avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true); }
+})().finally(() => ligandoTV = null);
+async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (QR fixo, ao abrir o app, e janela da TV)
   if (!canalTV) {
-    codigoTV = ler('codigoCasa', '') || novoCodigo(4); // com QR fixo, o código da casa não muda
-    try {
-      const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
-      c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
-      await assinar(c); canalTV = c; celulares = 0;
-    } catch (e) { console.warn(e); codigoTV = ''; return avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true); }
+    if (mostrar) avisar('Preparando o QR code…');
+    await ligarControle(); if (!canalTV) return;
   }
   const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
   $('#ctlCodigo').textContent = codigoTV; $('#ctlUrl').textContent = url;
   $('#ctlConectados').textContent = celulares ? plural(celulares) : 'Esperando um celular…';
-  if (mostrar) $('#dlgControle').showModal();
+  if (mostrar && !$('#dlgControle').open) $('#dlgControle').showModal();
   try {
     const { default: qrcode } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm');
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     qrSvg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     $('#ctlQR').innerHTML = qrSvg; $('#ctlQR').hidden = false;
   } catch (e) { console.warn(e); qrSvg = ''; $('#ctlQR').hidden = true; } // sem QR, o código e o endereço continuam valendo
-  if (mostrar) esperaLigada = true; // a TV passa a mostrar a fila e o QR entre as músicas
-  renderEspera();
+  renderEspera(); espelharTv();
 }
 async function desligarControle() {
   enviar(canalTV, 'fim', {}); const c = canalTV; canalTV = null; codigoTV = ''; qrSvg = ''; renderEspera();
@@ -2811,6 +2829,7 @@ async function convidar() { // mensagem pronta com o link do controle; no celula
   open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
 }
 $('#ctlConvidar').onclick = convidar;
+document.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => abrirControleTV());
 // QR fixo da casa: um código de 6 letras que não muda, para imprimir e colar na parede; a TV se conecta sozinha ao abrir o app
 async function qrDaParede(trocar) {
   const janela = open('', '_blank'); // abre já, ainda no toque, para o navegador não bloquear
