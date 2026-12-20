@@ -699,11 +699,10 @@
 <dialog id="dlgCantor" aria-labelledby="dlgCantorTitulo"><form class="dentro" id="formCantor">
   <h3 id="dlgCantorTitulo">Quem vai cantar?</h3>
   <p class="dica" id="dlgCantorMusica"></p>
+  <div class="dupla-botoes" id="modos" role="group" aria-label="Como vai cantar"><button type="button" class="chip" data-modo="solo">Sozinho</button><button type="button" class="chip" data-modo="dupla">Dupla</button><button type="button" class="chip" data-modo="batalha">Batalha</button></div>
   <input id="nomeCantor" placeholder="Nome de quem vai cantar" autocomplete="off" aria-label="Nome de quem vai cantar">
-  <div class="dupla-botoes"><button type="button" class="botao" id="batalhaBtn">Batalha com outra pessoa</button>
-  <button type="button" class="botao" id="duplaBtn">Cantar em dupla</button></div>
   <div id="batalha" hidden>
-    <p class="dica" id="batalhaDica">Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.</p>
+    <p class="dica" id="batalhaDica"></p>
     <input id="nomeCantor2" placeholder="Nome de quem vai disputar" autocomplete="off" aria-label="Nome da segunda pessoa">
   </div>
   <div class="recentes" id="recentes"></div>
@@ -1041,26 +1040,29 @@ function pedirCantor(m, acao) {
   $('#nomeCantor').value = ultimoCantor;
   $('#recentes').innerHTML = nomesRecentes().map(n => `<button type="button" class="chip" data-nome="${esc(n)}">${avatar(n)}${esc(n)}</button>`).join('');
   $('#btnCantor').textContent = acao === 'cantar' ? 'Cantar agora' : 'Pôr na fila';
-  $('#nomeCantor2').value = ''; $('#batalha').hidden = true; $('#batalhaBtn').hidden = $('#duplaBtn').hidden = !!m.playlist; modoDupla = false; campoNome = '#nomeCantor';
+  $('#nomeCantor2').value = ''; $('#modos').hidden = !!m.playlist; escolherModo('solo');
   $('#dlgCantor').showModal(); $('#nomeCantor').select();
 }
 let modoDupla = false;
 function abrirSegundoNome(dupla) {
   modoDupla = dupla;
   $('#batalhaDica').textContent = dupla ? 'Em dupla, as duas pessoas cantam a música inteira juntas e dividem a mesma nota.'
-    : 'Na batalha, cada pessoa canta uma linha da letra, alternando. Ganha quem tirar a maior nota.';
+    : 'Na batalha, as duas pessoas se revezam: uma linha cada, ou 30 segundos cada nos vídeos com a letra na imagem. Ganha quem tirar a maior nota.';
   $('#nomeCantor2').placeholder = dupla ? 'Nome de quem canta junto' : 'Nome de quem vai disputar';
-  $('#batalha').hidden = false; $('#batalhaBtn').hidden = $('#duplaBtn').hidden = true; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus();
+  $('#batalha').hidden = false; campoNome = '#nomeCantor2'; $('#nomeCantor2').focus();
 }
-$('#batalhaBtn').onclick = () => abrirSegundoNome(false);
-$('#duplaBtn').onclick = () => abrirSegundoNome(true);
+function escolherModo(modo) {
+  document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === modo));
+  if (modo !== 'solo') return abrirSegundoNome(modo === 'dupla');
+  $('#batalha').hidden = true; modoDupla = false; campoNome = '#nomeCantor';
+}
+$('#modos').onclick = e => { const b = e.target.closest('[data-modo]'); if (b) escolherModo(b.dataset.modo); };
 $('#nomeCantor').onfocus = () => campoNome = '#nomeCantor';
 $('#nomeCantor2').onfocus = () => campoNome = '#nomeCantor2';
 function confirmarCantor() {
   const cantor = $('#nomeCantor').value.trim(), cantor2 = $('#batalha').hidden ? '' : $('#nomeCantor2').value.trim(), { m, acao } = pendente;
   if (!$('#batalha').hidden) {
     if (!cantor || !cantor2) return avisar(`Escreva o nome das duas pessoas da ${modoDupla ? 'dupla' : 'batalha'}.`, true);
-    if (!modoDupla && !m.demo && !m.letra?.length) return avisar('A batalha alterna as linhas da letra, e esta música ainda não tem. Use Marcar a letra tocando no ⋯.', true);
   }
   ultimoCantor = cantor; gravar('ultimoCantor', cantor);
   $('#dlgCantor').close();
