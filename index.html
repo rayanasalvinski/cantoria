@@ -236,8 +236,8 @@
   .passos span { color:var(--apagado); font-size:.95rem; }
   .guia-busca { margin-bottom:6px; } #guiaBusca { padding-left:50px; background:var(--sup); }
   #qMus { padding-left:50px; }
-  #convite { position:fixed; left:12px; right:12px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:5; display:flex; align-items:center; gap:10px; max-width:560px; margin:0 auto; padding:10px 10px 10px 18px; border-radius:20px; background:var(--sup2); box-shadow:0 12px 30px rgba(0,0,0,.35); animation:subir .3s ease-out; }
-  #convite span { flex:1; font-weight:600; font-size:.95rem; }
+  .convite { position:fixed; left:12px; right:12px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:5; display:flex; align-items:center; gap:10px; max-width:560px; margin:0 auto; padding:10px 10px 10px 18px; border-radius:20px; background:var(--sup2); box-shadow:0 12px 30px rgba(0,0,0,.35); animation:subir .3s ease-out; }
+  .convite span { flex:1; font-weight:600; font-size:.95rem; }
   #dlgAjuda details { border-bottom:1px solid var(--linha); }
   #dlgAjuda summary { padding:14px 2px; font-weight:700; cursor:pointer; list-style-position:inside; }
   #dlgAjuda details p, #dlgAjuda details ul { margin:0 0 14px; color:var(--apagado); line-height:1.5; }
@@ -270,7 +270,7 @@
   #espCodigo { margin:14px 0 4px; font-weight:800; font-size:clamp(2.4rem,7vw,6rem); letter-spacing:.14em; color:var(--mostarda); line-height:1; }
   #espUrl { color:var(--apagado); }
   #espUrl b { word-break:break-all; color:var(--creme); }
-  #ctlQR { width:min(100%, 46vh, 400px); margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
+  #ctlQR { width:min(100%, 36vh, 400px); margin:0 auto 10px; padding:10px; border-radius:16px; background:#fff; }
   #ctlQR svg { display:block; width:100%; height:auto; }
   #ctlUrl { text-align:center; word-break:break-all; }
   #entrarCodigo { text-transform:uppercase; letter-spacing:.3em; text-align:center; font-size:1.6rem; font-weight:800; }
@@ -411,14 +411,14 @@
   body.com-tv #palco .linha.atual { font-size:1.6rem; } body.com-tv #palco .linha:is(.prox,.espera) { font-size:1.1rem; }
   body.com-tv #notaNum, body.com-tv #contagem { font-size:6rem; }
   body.com-tv:has(#palco:not([hidden])) { padding-right:380px; }
-  body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, #convite) { right:390px; }
+  body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, .convite) { right:390px; }
   @media (max-width:900px) {
     body.com-tv #palco { top:auto; left:0; width:auto; height:46vh; border:0; border-top:1px solid var(--linha); }
     body.com-tv #palco .palco-topo { padding:10px 16px; } body.com-tv #palco .dock { gap:8px; padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
     body.com-tv #palco #player { height:100%; aspect-ratio:auto; } body.com-tv #palco #pQuem { display:none; }
     body.com-tv #nota { justify-content:flex-start; overflow:auto; }
     body.com-tv:has(#palco:not([hidden])) { padding-right:0; padding-bottom:calc(46vh + 100px); }
-    body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, #convite) { right:10px; bottom:calc(46vh + 10px); }
+    body.com-tv:has(#palco:not([hidden])) :is(#barraBaixo, .convite) { right:10px; bottom:calc(46vh + 10px); }
   }
   body:has(#palco:not([hidden])) :is(#comecar, #comecarFaixa) { display:none; } /* durante a música, quem avança a fila é o botão Próxima */
   #tvTopo[aria-pressed=true] { background:var(--menta); color:#0b2620; }
@@ -722,6 +722,7 @@
   <p id="ctlCodigo"></p>
   <p class="dica" id="ctlUrl"></p>
   <p class="dica" id="ctlConectados">Esperando um celular…</p>
+  <label class="troca"><input type="checkbox" id="ctlLivre"> <span><b>Celulares controlam a música</b><small>Desligado, os convidados só entram na fila, reagem e votam. Ligado, também podem pausar, pular, mudar o tom e cantar na hora.</small></span></label>
   <p><button class="botao forte" id="ctlConvidar">Convidar pelo WhatsApp</button></p>
   <div class="botoes"><button class="botao" id="ctlDesligar">Desligar o controle</button><button class="botao forte" data-fechar>Pronto</button></div>
 </div></dialog>
@@ -739,7 +740,7 @@
   <details><summary>Cantar uma música</summary>
     <p>Toque no <b>▶</b> de uma música e escreva o nome de quem vai cantar. Ligue o <b>microfone</b> no palco para ganhar nota no fim. Também dá para buscar pelo nome, pelo artista, pelo código, por voz (🎤 na busca) ou por um <b>pedaço da letra</b> que você lembre. Na aba <b>Músicas</b> do menu, a lista fica separada por A–Z, artistas, gêneros, mais cantadas, novas e favoritas.</p></details>
   <details><summary>Fila de cantores</summary>
-    <p>O <b>＋</b> de uma música põe alguém na fila e vira ✓ enquanto ela espera. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. As setas mudam a ordem. Com a <b>Fila justa</b> ligada, o app intercala as pessoas: quem já tem música na fila espera os outros terem a sua vez. Dá para salvar a fila como <b>playlist</b>.</p></details>
+    <p>O <b>＋</b> de uma música põe alguém na fila e vira ✓ enquanto ela espera. Na aba <b>Fila</b>, toque em <b>Começar a fila</b>: quando uma música acaba, a próxima começa sozinha. As setas mudam a ordem. Com a <b>Fila justa</b> ligada, o app intercala as pessoas: quem já tem música na fila espera os outros terem a sua vez. Se a página fechar sem querer, o app oferece para <b>continuar a fila</b> ao abrir de novo. Dá para salvar a fila como <b>playlist</b>.</p></details>
   <details><summary>Durante a música (palco)</summary>
     <ul><li><b>Pausar</b> e <b>Próxima</b> nos botões de baixo. Nos vídeos que já têm a letra na imagem, os botões somem depois de 3 segundos: mexa o mouse ou toque na tela para eles voltarem.</li>
       <li><b>Tom − e +</b> deixam a música mais grave ou mais aguda. O app lembra o tom de cada música.</li>
@@ -756,8 +757,8 @@
       <li>Ao <b>encerrar a festa</b>, aparecem o campeão, o <b>mais aplaudido</b> (quem recebeu mais reações pelos celulares) e a <b>música da noite</b>.</li></ul></details>
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo, toque em <b>Enviar para a TV</b>: o show abre em outra janela, na TV, e este aparelho vira a mesa de controle. Durante a música dá para procurar outras, mexer na fila, pausar e mudar o tom sem aparecer na TV. Entre as músicas, a TV mostra a fila, o placar e o QR code. Para voltar, toque em <b>Fechar a TV</b>.</li>
-      <li>O botão amarelo <b>Entrar na fila</b> mostra o QR code bem grande (na TV também). Com ele, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, pausa, muda o tom, manda reações e vota no fim. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
-      <li>Em <b>QR fixo para colar na parede</b>, o app gera um QR que não muda: imprima e cole na sala. Sempre que o Cantoria estiver aberto na TV, quem ler o QR entra direto na fila.</li>
+      <li>O botão amarelo <b>Entrar na fila</b> mostra o QR code bem grande (na TV também). Com ele, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, manda reações e vota no fim. Para os convidados também pausarem, pularem e mudarem o tom, ligue <b>Celulares controlam a música</b> na janela do QR code. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo.</li>
+      <li>O QR code <b>não muda</b>: dá para imprimir e colar na parede pelo botão de TV. Sempre que o Cantoria estiver aberto, quem ler o QR entra direto na fila. Para tirar quem já entrou, use <b>Trocar o código do QR</b>.</li>
       <li>Na janela do controle, <b>Convidar pelo WhatsApp</b> manda o link pronto para o grupo da família.</li></ul></details>
   <details><summary>Adicionar músicas</summary>
     <p>Em <b>+ Música</b>, escolha um vídeo ou áudio de playback. Para a letra aparecer, cole a letra e use <b>Marcar a letra tocando</b>. Para colocar várias de uma vez, use <b>Importar várias</b>.</p>
@@ -777,7 +778,10 @@
   <div id="perfilMedalhasBox"><h2>Medalhas</h2><ul class="lista" id="perfilMedalhas"></ul></div>
   <h2>Últimas apresentações</h2><ul class="lista" id="perfilUltimas"></ul>
 </div></dialog>
-<div id="convite" hidden role="status"><span>Primeira vez por aqui? O guia mostra tudo em 1 minuto.</span>
+<div id="filaAntes" class="convite" hidden role="status"><span id="filaAntesTexto"></span>
+  <button class="botao forte" id="filaAntesSim">Continuar</button>
+  <button class="botao" id="filaAntesNao">Descartar</button></div>
+<div id="convite" class="convite" hidden role="status"><span>Primeira vez por aqui? O guia mostra tudo em 1 minuto.</span>
   <button class="botao forte" id="conviteAbrir">Ver o guia</button>
   <button class="redondo" id="conviteFechar" title="Fechar" aria-label="Fechar o convite"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
 <dialog id="dlgRetro" aria-labelledby="retroTitulo"><div class="dentro">
@@ -788,7 +792,7 @@
 <dialog id="dlgEntrar" aria-labelledby="entrarTitulo"><div class="dentro">
   <h3 id="entrarTitulo">Usar como controle</h3>
   <p class="dica">Na TV, toque no botão de TV e depois em Controlar pelo celular. Digite aqui o código que aparecer.</p>
-  <form id="formEntrar"><input id="entrarCodigo" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="KBTM" aria-label="Código da TV"></form>
+  <form id="formEntrar"><input id="entrarCodigo" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="KBTMRS" aria-label="Código da TV"></form>
   <div class="botoes"><button class="botao" data-fechar>Cancelar</button><button class="botao forte" id="entrarBtn">Entrar</button></div>
 </div></dialog>
 <div id="controle" hidden>
@@ -799,7 +803,7 @@
   <div id="ctlVez" hidden aria-live="assertive"></div>
   <div id="ctlAgora"></div>
   <div class="ctl-reacoes" id="ctlReacoes" hidden></div>
-  <div class="ctl-botoes">
+  <div class="ctl-botoes" id="ctlBotoes" hidden>
     <button class="botao forte" id="ctlPausa" aria-label="Pausar"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
     <button class="botao" id="ctlProxima" aria-label="Próxima"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
     <button class="botao" id="ctlTomMenos" aria-label="Baixar o tom"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
@@ -1294,7 +1298,7 @@ function filtrarGuia() { // mostra só os assuntos com todas as palavras digitad
 $('#ajudaTopo').onclick = abrirGuia; $('#conviteAbrir').onclick = abrirGuia;
 $('#guiaBusca').oninput = filtrarGuia;
 $('#conviteFechar').onclick = () => { $('#convite').hidden = true; gravar('viuGuia', true); };
-if (!ler('viuGuia', false) && !new URLSearchParams(location.search).get('controle')) setTimeout(() => { if ($('#palco').hidden) $('#convite').hidden = false; }, 1500);
+if (!ler('viuGuia', false) && !new URLSearchParams(location.search).get('controle')) setTimeout(() => { if ($('#palco').hidden && $('#filaAntes').hidden) $('#convite').hidden = false; }, 1500);
 $('#retroMes').onclick = () => retrospectiva(false);
 $('#retroAno').onclick = () => retrospectiva(true);
 function renderHist() {
@@ -1398,6 +1402,7 @@ async function carregar() {
   try { catalogo = [...DEMOS, ...await loja('readonly', s => s.getAll()), ...daPasta]; render(); }
   catch (e) { console.warn('Banco local indisponível; só as demos e a pasta aparecem.', e); catalogo = [...DEMOS, ...daPasta]; render(); }
   renderPlaylists(); renderEspaco();
+  if (canalTV && celulares) enviarCatalogo(); // música nova ou pasta liberada: os celulares recebem a lista atualizada
 }
 // ---------- Espaço: suas músicas da maior para a menor, com o uso de cada uma, para apagar o que ninguém canta ----------
 const tamanho = b => b >= 1e9 ? `${(b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB` : `${Math.max(0.1, b / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
@@ -1614,6 +1619,29 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => abrirAba(
 
 // ---------- Fila ----------
 const fila = [];
+// a fila fica salva neste aparelho: se a página fechar ou recarregar, o app oferece para continuar de onde parou
+const VALE_FILA = 12 * 36e5; // depois de 12 h é outra festa
+const filaLida = ler('filaSalva', { quando: 0, itens: [] });
+let filaAntes = Date.now() - filaLida.quando < VALE_FILA ? filaLida.itens : []; // espera a resposta; enquanto isso continua salva
+function salvarFila() {
+  const noPalco = subindo || atual?.item; // a música interrompida (ou ainda na contagem) volta para o começo da fila
+  const itens = [...(noPalco ? [noPalco] : []), ...fila].filter(f => !f.gravar).map(({ m, ...resto }) => ({ codigo: m.codigo, titulo: m.titulo, ...resto }));
+  if (itens.length || filaAntes.length || ler('filaSalva', null)?.itens.length) gravar('filaSalva', { quando: itens.length ? Date.now() : filaLida.quando, itens: [...filaAntes, ...itens] });
+}
+const acharDaFila = itens => itens.map(({ codigo, titulo, ...resto }) => ({ m: catalogo.find(m => m.codigo === codigo), ...resto })).filter(f => f.m);
+async function oferecerFila() { // chamada quando o catálogo (e a pasta de músicas, se houver) já carregou
+  await catalogoPronto;
+  const achadas = acharDaFila(filaAntes); if (codigoUrl || !achadas.length) return;
+  $('#convite').hidden = true;
+  $('#filaAntesTexto').textContent = `Continuar a fila de antes? ${achadas.length} música${achadas.length > 1 ? 's' : ''}, começando por ${quem(achadas[0])}, com ${achadas[0].m.titulo}.`;
+  $('#filaAntes').hidden = false;
+}
+$('#filaAntesSim').onclick = () => {
+  const achadas = acharDaFila(filaAntes), faltam = filaAntes.length - achadas.length;
+  filaAntes = []; $('#filaAntes').hidden = true; fila.unshift(...achadas); renderFila(); // quem já esperava fica na frente
+  avisar(faltam ? `Fila de volta. ${faltam} música${faltam > 1 ? 's' : ''} não ${faltam > 1 ? 'estão' : 'está'} mais no catálogo.` : 'Fila de volta. É só começar.');
+};
+$('#filaAntesNao').onclick = () => { filaAntes = []; $('#filaAntes').hidden = true; salvarFila(); };
 // ---------- Playlists (listas de músicas que entram na fila de uma vez) ----------
 let playlists = ler('playlists', null) ?? [{ nome: 'Cantigas de roda', codigos: ['10001', '10002'] }];
 const salvarPlaylists = () => { gravar('playlists', playlists); renderPlaylists(); };
@@ -1892,6 +1920,7 @@ async function usarPasta(pasta, contar) {
   catch (e) { console.warn('Pasta de músicas', e); daPasta = []; avisar('Não consegui ler a pasta de músicas. Escolha de novo em + Música.', true); }
   await carregar(); await renderPastaMusicas();
   $('select[name=categoria]').innerHTML = $('#catLote').innerHTML = generos().map(c => `<option>${esc(c)}</option>`).join('');
+  oferecerFila();
   if (contar) avisar(`${daPasta.length} música${daPasta.length === 1 ? '' : 's'} na pasta "${pasta.name}".`);
 }
 const liberarPasta = async p => await p.queryPermission({ mode: 'read' }) === 'granted' || await p.requestPermission({ mode: 'read' }) === 'granted';
@@ -1908,11 +1937,11 @@ $('#pastaMusicasInfo').onclick = async e => {
 };
 async function abrirPastaMusicas() { // roda ao abrir o app
   renderPastaMusicas();
-  const p = await pastaMusicas(); if (!p) return;
+  const p = await pastaMusicas(); if (!p) return oferecerFila();
   if (await p.queryPermission({ mode: 'read' }) === 'granted') return usarPasta(p);
   folha(`Liberar a pasta de músicas "${p.name}"?`, [ // o navegador pede um toque antes de liberar a pasta de novo
     { rotulo: 'Sim, liberar', icone: 'note', fn: async () => { if (await p.requestPermission({ mode: 'read' }) === 'granted') usarPasta(p, true); } },
-    { rotulo: 'Agora não', icone: 'close', fn: () => {} },
+    { rotulo: 'Agora não', icone: 'close', fn: oferecerFila },
   ]);
 }
 async function backupAutomatico() { // roda ao abrir o app
@@ -2191,6 +2220,7 @@ $('#mic').onclick = async () => {
 };
 
 // ---------- Palco ----------
+var subindo = null; // saiu da fila e ainda não começou (carregando ou na contagem 3-2-1); var: a fila é salva antes desta linha, ao abrir
 let atual = null, loop = 0, pausado = false, timerNota;
 // com a janela do app escondida o navegador pausa os quadros; aí o laço segue por tempo, para a fila e a TV não pararem
 let lacoTempo = 0;
@@ -2229,7 +2259,7 @@ async function tocarFila() {
   clearInterval(timerNota);
   const sessao = ++sessaoPalco;
   const saida = await cadeia();
-  const item = fila.shift(); renderFila();
+  const item = fila.shift(); subindo = item || null; renderFila();
   if (!item) return fecharPalco();
   if (item.m.pasta) try { await garantirAudio(item.m); } catch {
     avisar(`Não achei o arquivo de "${item.m.titulo}" na pasta. Toque em Atualizar lista, em + Música.`, true);
@@ -2257,7 +2287,7 @@ async function tocarFila() {
   const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
-  atual = { item, tocador, placar, amostras, dono }; enviarEstado();
+  atual = { item, tocador, placar, amostras, dono }; subindo = null; enviarEstado();
   $('#ensaioPalco').hidden = true;
   $('#desafioPalco').hidden = !item.desafio; $('#desafioPalco').textContent = item.desafio ? `Desafio: ${item.desafio}` : '';
   aplicarTom(tomAtual());
@@ -2611,7 +2641,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 
 function fecharPalco() {
   fecharVotacao(); $('#cumpriu').hidden = true;
-  sessaoPalco++; clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = null;
+  sessaoPalco++; clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = subindo = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
@@ -2730,10 +2760,10 @@ const acaoTv = () => tvAberta() ? { rotulo: 'Fechar a TV', icone: 'close', fn: f
 $('#tvTopo').onclick = () => folha('TV e controle', [
   acaoTv(),
   { rotulo: 'Mostrar o QR code para entrar na fila', icone: 'qr', fn: () => abrirControleTV() },
-  { rotulo: ler('codigoCasa', '') ? 'Imprimir o QR fixo da parede' : 'QR fixo para colar na parede', icone: 'download', fn: () => qrDaParede(false) },
+  { rotulo: 'Imprimir o QR para colar na parede', icone: 'download', fn: () => qrDaParede(false) },
   ...(ler('codigoCasa', '') ? [
-    { rotulo: 'Trocar o código do QR fixo', icone: 'queue', fn: () => qrDaParede(true) },
-    { rotulo: 'Desligar o QR fixo', icone: 'close', perigo: true, fn: desligarQrFixo },
+    { rotulo: 'Trocar o código do QR (tira quem já entrou)', icone: 'queue', fn: () => qrDaParede(true) },
+    { rotulo: 'Não ligar o QR ao abrir o app', icone: 'close', perigo: true, fn: desligarQrFixo },
   ] : []),
   { rotulo: 'Tela de espera (fila e placar na TV)', icone: 'trophy', fn: () => { esperaLigada = true; renderEspera(); } },
   { rotulo: 'Usar este aparelho como controle', icone: 'play', fn: () => { $('#entrarCodigo').value = ''; $('#dlgEntrar').showModal(); } },
@@ -2802,14 +2832,15 @@ let canalTV = null, codigoTV = '', timerEstado, comandos = [], celulares = 0;
 const novoCodigo = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETRAS[b % LETRAS.length]).join('');
 let ligandoTV = null; // dois pedidos ao mesmo tempo (abrir a TV e tocar no QR) usam a mesma ligação
 const ligarControle = () => ligandoTV ??= (async () => {
-  codigoTV = ler('codigoCasa', '') || novoCodigo(4); // com QR fixo, o código da casa não muda
+  if (!ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6)); // o código não muda: ao reabrir o app, os celulares e o QR impresso continuam valendo
+  codigoTV = ler('codigoCasa', '');
   try {
     const c = (await supabaseCliente()).channel('cantoria-' + codigoTV, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'cmd' }, ({ payload }) => comandoRemoto(payload));
-    await assinar(c); canalTV = c; celulares = 0;
+    await assinar(c); canalTV = c; celulares = 0; enviar(c, 'voltei', {}); // quem já estava com o celular aberto se apresenta de novo
   } catch (e) { console.warn(e); codigoTV = ''; avisar('Não consegui ligar o controle. Confira a internet e tente de novo.', true); }
 })().finally(() => ligandoTV = null);
-async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (QR fixo, ao abrir o app, e janela da TV)
+async function abrirControleTV({ mostrar = true } = {}) { // mostrar: false = liga em silêncio (ao abrir o app e na janela da TV)
   if (!canalTV) {
     if (mostrar) avisar('Preparando o QR code…');
     await ligarControle(); if (!canalTV) return;
@@ -2841,7 +2872,7 @@ async function convidar() { // mensagem pronta com o link do controle; no celula
 }
 $('#ctlConvidar').onclick = convidar;
 document.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => abrirControleTV());
-// QR fixo da casa: um código de 6 letras que não muda, para imprimir e colar na parede; a TV se conecta sozinha ao abrir o app
+// QR da casa: o código não muda, então dá para imprimir e colar na parede
 async function qrDaParede(trocar) {
   const janela = open('', '_blank'); // abre já, ainda no toque, para o navegador não bloquear
   if (trocar || !ler('codigoCasa', '')) gravar('codigoCasa', novoCodigo(6));
@@ -2849,7 +2880,7 @@ async function qrDaParede(trocar) {
   await abrirControleTV({ mostrar: false });
   if (!canalTV) return janela?.close();
   if (trocar) avisar('Código trocado. Imprima o QR novo: o antigo parou de funcionar.');
-  if (!janela) return avisar(`QR fixo ligado com o código ${codigoTV}. Seu navegador bloqueou a página de impressão.`, true);
+  if (!janela) return avisar(`QR ligado com o código ${codigoTV}. Seu navegador bloqueou a página de impressão.`, true);
   const url = `${location.origin}${location.pathname}?controle=${codigoTV}`;
   janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cantoria: entre na fila</title>
     <style>body{font-family:system-ui,sans-serif;text-align:center;margin:40px;color:#0B221E}h1{font-size:44px;margin:0 0 8px}
@@ -2864,26 +2895,33 @@ async function qrDaParede(trocar) {
 }
 async function desligarQrFixo() {
   gravar('codigoCasa', ''); await desligarControle();
-  avisar('QR fixo desligado. O QR da parede parou de funcionar.');
+  avisar('QR desligado. O código antigo parou de funcionar; o próximo será novo.');
 }
 const estadoTV = () => ({ tocando: atual ? { titulo: atual.item.m.titulo, cantor: quem(atual.item) } : null,
-  fila: fila.map((f, i) => ({ titulo: f.m.titulo, cantor: quem(f), min: esperaMin(i) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado });
-function enviarEstado() { renderEspera(); if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
+  fila: fila.map((f, i) => ({ titulo: f.m.titulo, cantor: quem(f), min: esperaMin(i) })), tom: atual ? tomAtual() : 0, pausado: !!atual && pausado, livre: controleLivre() });
+const controleLivre = () => ler('controleLivre', false); // os convidados podem pausar, pular, mudar o tom e cantar na hora?
+$('#ctlLivre').checked = controleLivre();
+$('#ctlLivre').onchange = e => { gravar('controleLivre', e.target.checked); enviarEstado(); avisar(e.target.checked ? 'Os celulares agora controlam a música.' : 'Os celulares agora só entram na fila.'); };
+function enviarEstado() { salvarFila(); renderEspera(); if (canalTV) { clearTimeout(timerEstado); timerEstado = setTimeout(() => enviar(canalTV, 'estado', estadoTV()), 150); } }
+function enviarCatalogo() {
+  const lista = visiveis().map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista }));
+  for (let k = 0; k === 0 || k < lista.length; k += 400) enviar(canalTV, 'catalogo', { musicas: lista.slice(k, k + 400), parte: k }); // em partes: o Supabase grátis aceita até 256 KB por mensagem
+}
 function comandoRemoto(p) { // tudo que chega do celular é conferido antes de mexer em algo
   if (p?.tipo === 'reacao') return mostrarReacao(p.emoji); // reação tem limite próprio: não atrapalha pausar e pular
   if (p?.tipo === 'voto') return receberVoto(p);
   const agora = Date.now(); comandos = comandos.filter(t => agora - t < 1000);
   if (comandos.length >= 10 || !p || typeof p !== 'object') return; comandos.push(agora);
+  if (['pausa', 'proxima', 'tom', 'comecar'].includes(p.tipo) && !controleLivre()) return enviarEstado(); // celular com a tela antiga: esconde os botões
   if (p.tipo === 'pedirEstado') {
     celulares++; $('#ctlConectados').textContent = plural(celulares);
     avisar('Um celular entrou como controle');
-    const lista = visiveis().map(({ codigo, titulo, artista }) => ({ codigo, titulo, artista }));
-    for (let k = 0; k === 0 || k < lista.length; k += 400) enviar(canalTV, 'catalogo', { musicas: lista.slice(k, k + 400), parte: k }); // em partes: o Supabase grátis aceita até 256 KB por mensagem
+    if (!p.temCatalogo) enviarCatalogo();
   } else if (p.tipo === 'fila') {
-    const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return;
-    const cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
-    if (p.agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
-    avisar(`${cantor || 'Alguém'} ${p.agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
+    const m = catalogo.find(x => x.codigo === String(p.codigo)); if (!m) return avisar('Um celular pediu uma música que não está carregada aqui. Confira a pasta de músicas.', true);
+    const agora = p.agora && controleLivre(), cantor = String(p.cantor ?? '').trim().slice(0, 30), item = { m, cantor };
+    if (agora) { fila.unshift(item); tocarFila(); } else { entrarNaFila(item); renderFila(); }
+    avisar(`${cantor || 'Alguém'} ${agora ? 'vai cantar' : 'pôs na fila'} ${m.titulo}`);
   } else if (p.tipo === 'pedido') {
     const t = v => String(v ?? '').trim().slice(0, 60), titulo = t(p.titulo); if (!titulo) return;
     if (!pedidos.some(x => x.titulo.toLowerCase() === titulo.toLowerCase())) { pedidos.push({ titulo, artista: t(p.artista), quem: t(p.quem).slice(0, 30) }); salvarPedidos(); }
@@ -2964,7 +3002,7 @@ $('#ctlVoto').onclick = e => {
 const cmd = p => enviar(canalCel, 'cmd', p);
 async function entrarControle(codigo) {
   codigo = String(codigo).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
-  if (codigo.length !== 4 && codigo.length !== 6) return avisar('O código tem 4 letras (ou 6, no QR da parede).', true);
+  if (codigo.length !== 4 && codigo.length !== 6) return avisar('O código tem 6 letras.', true);
   if ($('#dlgEntrar').open) $('#dlgEntrar').close();
   $('#controle').hidden = false; document.body.style.overflow = 'hidden';
   $('#ctlCod').textContent = codigo; $('#ctlNome').value = ultimoCantor; estadoCel = null; catalogoCel = []; renderControle('Conectando…');
@@ -2972,6 +3010,7 @@ async function entrarControle(codigo) {
     const c = (await supabaseCliente()).channel('cantoria-' + codigo, { config: { broadcast: { self: false } } });
     c.on('broadcast', { event: 'estado' }, ({ payload }) => { estadoCel = payload; clearTimeout(timerTV); renderControle(''); })
      .on('broadcast', { event: 'catalogo' }, ({ payload }) => { const ms = Array.isArray(payload?.musicas) ? payload.musicas : []; catalogoCel = payload?.parte > 0 ? catalogoCel.concat(ms) : ms; clearTimeout(timerTV); renderControle(''); })
+     .on('broadcast', { event: 'voltei' }, () => setTimeout(() => { if (canalCel) cmd({ tipo: 'pedirEstado', temCatalogo: catalogoCel.length > 0 }); }, Math.random() * 3000)) // o app reabriu; cada celular espera um pouco para não chegarem todos juntos
      .on('broadcast', { event: 'fim' }, () => { sairControle(); avisar('A TV desligou o controle.'); })
      .on('broadcast', { event: 'votacao' }, ({ payload }) => { if (payload?.id && Array.isArray(payload.nomes)) { votoCel = { ...payload, escolhido: null }; renderVoto(); navigator.vibrate?.(80); } })
      .on('broadcast', { event: 'fimVotacao' }, ({ payload }) => { if (votoCel?.id === payload?.id) { votoCel = null; renderVoto(); } });
@@ -3008,14 +3047,15 @@ function renderControle(status) {
   $('#ctlPausa').innerHTML = ic(e?.pausado ? 'play' : 'pause'); $('#ctlPausa').setAttribute('aria-label', e?.pausado ? 'Continuar' : 'Pausar');
   $('#ctlTomVal').textContent = e?.tocando ? `Tom ${e.tom > 0 ? '+' : ''}${+e.tom || 0}` : '';
   const filaCel = Array.isArray(e?.fila) ? e.fila : [];
-  $('#ctlComecar').hidden = !!e?.tocando || !filaCel.length;
+  const livre = !!e?.livre; $('#ctlBotoes').hidden = $('#ctlTomVal').hidden = !livre;
+  $('#ctlComecar').hidden = !livre || !!e?.tocando || !filaCel.length;
   $('#ctlReacoes').hidden = !e?.tocando;
   $('#ctlFila').innerHTML = filaCel.length ? filaCel.map((f, i) => `<li class="item"><span class="pos">${i + 1}º</span><span class="textos"><b>${esc(String(f.cantor))}</b><small>${esc(String(f.titulo))}</small></span></li>`).join('')
     : '<li class="vazio">A fila está vazia. Escolha uma música abaixo.</li>';
   const q = semAcento($('#ctlBusca').value);
   const lista = catalogoCel.filter(m => !q || combina(semAcento(`${m.codigo} ${m.titulo} ${m.artista}`), q)).slice(0, 200);
   $('#ctlLista').innerHTML = lista.length ? lista.map(m => `<li class="item">
-      <button class="mini" data-ctl-agora="${esc(String(m.codigo))}" title="Cantar agora" aria-label="Cantar ${esc(String(m.titulo))} agora">${ic('play')}</button>
+      ${livre ? `<button class="mini" data-ctl-agora="${esc(String(m.codigo))}" title="Cantar agora" aria-label="Cantar ${esc(String(m.titulo))} agora">${ic('play')}</button>` : ''}
       <span class="textos"><b>${esc(String(m.titulo))}</b><small>${esc(String(m.artista))}</small></span>
       <button class="mini" data-ctl-fila="${esc(String(m.codigo))}" title="Pôr na fila" aria-label="Pôr ${esc(String(m.titulo))} na fila">${ic('plus')}</button></li>`).join('')
     : `<li class="vazio">${catalogoCel.length ? 'Nenhuma música encontrada.' : 'As músicas aparecem quando a TV responder.'}</li>`;
@@ -3045,10 +3085,10 @@ $('#entrarBtn').onclick = () => entrarControle($('#entrarCodigo').value);
 const codigoUrl = new URLSearchParams(location.search).get('controle');
 if (codigoUrl) entrarControle(codigoUrl);
 
-carregar(); renderFila(); renderPedidos(); aplicarTema(); aplicarCrianca();
+const catalogoPronto = carregar(); renderFila(); renderPedidos(); aplicarTema(); aplicarCrianca();
 abrirPastaMusicas();
 setTimeout(() => { if (!$('#dlgFolha').open) backupAutomatico(); }, 1500); // depois de o app abrir; não cobre o pedido da pasta
-setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // QR fixo: a TV já fica esperando os celulares
+setTimeout(() => { if (ler('codigoCasa', '') && !codigoUrl) abrirControleTV({ mostrar: false }); }, 2000); // quem já usou o QR: o app fica esperando os celulares
 </script>
 </body>
 </html>

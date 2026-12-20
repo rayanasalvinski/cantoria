@@ -124,7 +124,56 @@ await pagina.click('#sair');
 
 }
 
-await Promise.all([testarLista(), testarTv()]);
+// app e celular conversando por um canal de mentira (BroadcastChannel no lugar do Supabase)
+async function testarCelular() {
+  const contexto = await navegador.newContext({ viewport: { width: 1440, height: 860 } });
+  const canalFalso = () => { supabaseCliente = async () => supa = { removeChannel() {}, channel(nome) {
+    const bc = new BroadcastChannel(nome), ouvintes = [];
+    bc.onmessage = e => ouvintes.filter(o => o[0] === e.data.event).forEach(o => o[1](e.data));
+    return { on(_, { event }, fn) { ouvintes.push([event, fn]); return this; }, subscribe(fn) { setTimeout(() => fn('SUBSCRIBED'), 50); }, send(m) { bc.postMessage(JSON.parse(JSON.stringify(m))); } };
+  } }; };
+  const app = await contexto.newPage(); vigiar(app);
+  await app.goto(url, { waitUntil: 'load' }); await app.evaluate(canalFalso);
+  await app.evaluate(() => { $('#convite').hidden = true; return abrirControleTV(); });
+  const codigo = await app.evaluate(() => codigoTV);
+  await foto(app, 'qr-opcao'); await app.evaluate(() => $('#dlgControle').close());
+  const cel = await contexto.newPage(); vigiar(cel); await cel.setViewportSize({ width: 390, height: 800 });
+  await cel.goto(url, { waitUntil: 'load' }); await cel.evaluate(canalFalso);
+  await cel.evaluate(c => { abrirControleTV = async () => {}; entrarControle(c); }, codigo); // as duas abas dividem o armazenamento: sem isto, o celular também viraria TV
+  await cel.waitForSelector('#ctlLista .item'); await cel.fill('#ctlNome', 'Ana');
+  confere(!await cel.locator('#ctlBotoes').isVisible() && await cel.locator('[data-ctl-agora]').count() === 0, 'O celular do convidado mostrou os botões de controlar a música.');
+  await foto(cel, 'celular-convidado');
+
+  // ninguém corta quem canta, nem um celular com a tela antiga
+  await app.evaluate(() => { fila.push({ m: catalogo[0], cantor: 'Beto' }); tocarFila(); });
+  await app.waitForSelector('#contagem:not([hidden])');
+  confere(await app.evaluate(() => !atual && ler('filaSalva').itens[0]?.cantor === 'Beto'), 'Fechar o app na contagem 3-2-1 perderia quem ia cantar.');
+  await app.waitForFunction(() => !!atual);
+  await cel.evaluate(() => { cmd({ tipo: 'fila', codigo: '10002', cantor: 'Ana', agora: true }); cmd({ tipo: 'pausa' }); cmd({ tipo: 'proxima' }); });
+  await app.waitForTimeout(400);
+  confere(await app.evaluate(() => atual?.item.cantor === 'Beto' && !pausado && fila.length === 1 && fila[0].cantor === 'Ana'), 'Um celular de convidado mexeu na música de quem cantava.');
+  await app.evaluate(() => $('#ctlLivre').click());
+  await cel.waitForSelector('#ctlBotoes:not([hidden])'); await cel.click('#ctlPausa');
+  await app.waitForFunction(() => pausado, null, { timeout: 3000 }).catch(() => erros.push('Com a opção ligada, o celular não pausou.'));
+
+  // a página recarrega no meio da festa: mesma fila, mesmo código, celular continua ligado
+  await app.reload({ waitUntil: 'load' }); await app.evaluate(canalFalso);
+  await app.waitForSelector('#filaAntes:not([hidden])'); await app.waitForTimeout(700); await foto(app, 'continuar-fila');
+  await app.evaluate(() => renderFila()); // a fila ainda sem resposta não pode se perder
+  await app.reload({ waitUntil: 'load' }); await app.evaluate(canalFalso);
+  await app.click('#filaAntesSim');
+  confere(await app.evaluate(() => fila.map(f => f.cantor).join()) === 'Beto,Ana', 'A fila não voltou depois de recarregar.');
+  await app.waitForFunction(() => celulares === 1, null, { timeout: 8000 }).catch(() => erros.push('O celular não se religou sozinho depois de recarregar.'));
+  confere(await app.evaluate(() => codigoTV) === codigo, 'O código do QR mudou ao reabrir o app.');
+  await cel.waitForFunction(() => document.querySelectorAll('#ctlFila .item').length === 2, null, { timeout: 4000 }).catch(() => erros.push('O celular não recebeu a fila de volta.'));
+  await app.evaluate(() => { fila.length = 0; renderFila(); }); await app.reload({ waitUntil: 'load' }); await app.evaluate(canalFalso); await app.waitForTimeout(500);
+  confere(!await app.locator('#filaAntes').isVisible(), 'O app ofereceu uma fila que já tinha acabado.');
+  await app.evaluate(() => localStorage.setItem('filaSalva', JSON.stringify({ quando: Date.now() - 13 * 36e5, itens: [{ codigo: '10001', cantor: 'Z' }] })));
+  await app.reload({ waitUntil: 'load' }); await app.evaluate(canalFalso); await app.waitForTimeout(500);
+  confere(!await app.locator('#filaAntes').isVisible(), 'O app ofereceu a fila de outro dia.');
+}
+
+await Promise.all([testarLista(), testarTv(), testarCelular()]);
 await navegador.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');
