@@ -2720,7 +2720,7 @@ async function compartilharGravacao(arq) { // no celular abre o menu de comparti
 }
 function ouvirGravacao(arq) {
   if (ouvinte) { ouvinte.pause(); URL.revokeObjectURL(ouvinte.src); ouvinte = null; $('#gravOuvir').textContent = 'Ouvir a gravação'; return; }
-  ouvinte = new Audio(URL.createObjectURL(arq)); ouvinte.play();
+  ouvinte = new Audio(URL.createObjectURL(arq)); ouvinte.play().catch(e => console.warn(e)); // parar logo em seguida interrompe o play
   $('#gravOuvir').textContent = 'Parar';
   ouvinte.onended = () => { URL.revokeObjectURL(ouvinte.src); ouvinte = null; $('#gravOuvir').textContent = 'Ouvir a gravação'; };
 }

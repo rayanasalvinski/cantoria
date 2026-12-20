@@ -327,7 +327,71 @@ async function testarProtecoes() {
 }
 const abrirProtegida = async () => { const p = await (await navegador.newContext()).newPage(); vigiar(p); await p.goto(url, { waitUntil: 'load' }); return p; };
 
-await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes()]);
+// palco: vídeo com defeito, gravação, som depois da pausa e ensaio da última linha
+async function testarImprevistos() {
+  const pagina = await abrirApp();
+  const r = await pagina.evaluate(async () => {
+    const espera = ms => new Promise(ok => setTimeout(ok, ms)), r = {};
+    contagem = async () => { esconderContagem(); return true; }; // sem a chamada e o 3-2-1, para o teste ser rápido
+    const n = 8000 * 1.5, b = new DataView(new ArrayBuffer(44 + n)), txt = (i, t) => [...t].forEach((c, k) => b.setUint8(i + k, c.charCodeAt(0))); // áudio de 1,5 s em silêncio
+    txt(0, 'RIFF'); b.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); txt(36, 'data'); b.setUint32(40, n, true);
+    for (let i = 44; i < 44 + n; i++) b.setUint8(i, 128);
+    const som = new File([b], 's.wav', { type: 'audio/wav' }), item = (cantor, audio, letra = []) => ({ m: { codigo: 'x' + cantor, titulo: cantor, artista: '', categoria: 'Outros', letra, audio }, cantor });
+    const ruim = () => item('Ruim', new File(['nada'], 'r.mp4', { type: 'video/mp4' })), demo = cantor => ({ m: catalogo[0], cantor });
+
+    fila.push(ruim(), demo('Ana')); tocarFila(); await espera(1000); r.defeito = atual?.item.cantor; fecharPalco(); fila.length = 0;
+    fila.push(ruim()); tocarFila(); await espera(1000); r.defeitoNoFim = $('#palco').hidden; fecharPalco(); fila.length = 0;
+
+    fila.push(demo('Ana')); await tocarFila(); $('#pausa').onclick(); await espera(200); const parado = ctx.state;
+    fila.push(item('Som', som)); tocarFila(); await espera(500); r.som = [parado, ctx.state].join(); fecharPalco(); fila.length = 0;
+
+    fila.push(demo('Ana')); await tocarFila();
+    gravador = Object.assign(new MediaRecorder(saidaGravacao.stream), { partes: [], nome: 'Ana.webm' }); { const g = gravador; g.ondataavailable = e => g.partes.push(e.data); g.start(); }
+    ouvirGravacao(som); await espera(300); fila.push(demo('Beto')); tocarFila(); await espera(500);
+    r.gravacao = [!gravador, !ouvinte, ultimaGravacao?.name, atual?.item.cantor].join(); gravador = null; if (ouvinte) ouvirGravacao(); fecharPalco(); fila.length = 0;
+
+    fila.push(item('Ensaio', som, [{ t: 0, texto: 'um' }, { t: 0.4, texto: 'dois' }])); await tocarFila();
+    await espera(700); alternarEnsaio(); await espera(3200); // 1,5 s de música: tem de recomeçar mais de uma vez
+    r.ensaio = !!atual?.ensaio && atual.ensaio.vezes >= 3 && atual.ensaio.vezes < 8 && !$('#player').paused; fecharPalco(); fila.length = 0; renderFila();
+
+    fotos.ana = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="1'; const img = new DOMParser().parseFromString(avatar('Ana'), 'text/html').body.firstChild; delete fotos.ana;
+    r.foto = !img.hasAttribute('onerror') && JSON.stringify(juntarDados({}, { fotos: { a: 'http://x/y.png', b: 'data:image/jpeg;base64,AA' } }, {}).fotos) === '{"b":"data:image/jpeg;base64,AA"}';
+    return r;
+  });
+  const esperado = { defeito: 'Ana', defeitoNoFim: true, som: 'suspended,running', gravacao: 'true,true,Ana.webm,Beto', ensaio: true, foto: true };
+  for (const k in esperado) confere(r[k] === esperado[k], `Imprevisto no palco (${k}): ${r[k]}`);
+
+  // sem espaço no aparelho: avisa, em vez de ficar parado para sempre
+  await (await pagina.context().newCDPSession(pagina)).send('Storage.overrideQuotaForOrigin', { origin: new URL(url).origin, quotaSize: 1e6 });
+  const grande = { name: 'Alguém - Grande.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(8e6, 7) };
+  await pagina.setInputFiles('#arquivosLote', [grande]); await pagina.evaluate(() => { $('#importarLote').onclick(); });
+  await pagina.waitForFunction(() => /1 ficou de fora.*Falta espaço/.test($('#aviso').textContent), null, { timeout: 5000 }).catch(() => erros.push('Importar sem espaço não avisou.'));
+  await pagina.setInputFiles('#form [name=audio]', [grande]);
+  await pagina.evaluate(() => { $('#aviso').textContent = ''; $('#form [name=titulo]').value = 'Grande'; $('#form').onsubmit({ preventDefault() {}, target: $('#form') }); });
+  await pagina.waitForFunction(() => /Não consegui salvar a música.*Falta espaço/.test($('#aviso').textContent), null, { timeout: 5000 }).catch(() => erros.push('Salvar uma música sem espaço não avisou.'));
+}
+
+// app aberto em duas janelas, e celular que volta do bloqueio
+async function testarJanelas() {
+  const { app, cel, canalFalso } = await ligarPar();
+  await cel.evaluate(() => { estadoCel = { fila: [{ titulo: 'Antiga', cantor: 'Z' }] }; renderControle(); document.dispatchEvent(new Event('visibilitychange')); });
+  await cel.waitForFunction(() => estadoCel.fila.length === 0, null, { timeout: 3000 }).catch(() => erros.push('O celular desbloqueado ficou com a fila antiga.'));
+  confere(await app.evaluate(() => celulares) === 1, 'O mesmo celular foi contado duas vezes.');
+
+  const outra = await app.context().newPage(); vigiar(outra); await outra.goto(url, { waitUntil: 'load' }); await outra.evaluate(canalFalso);
+  await outra.waitForFunction(() => $('#aviso').textContent.includes('outra janela'), null, { timeout: 4000 }).catch(() => erros.push('A segunda janela não avisou que o app já está aberto.'));
+  await outra.evaluate(() => ligarControle());
+  await cel.evaluate(() => cmd({ tipo: 'fila', codigo: '10001', cantor: 'Beto', id: 'b1' }));
+  await app.waitForFunction(() => fila.length === 1);
+  await outra.evaluate(() => { fila.push({ m: catalogo[1], cantor: 'Intruso' }); renderFila(); }); await outra.waitForTimeout(300);
+  confere(await outra.evaluate(() => !canalTV && fila.map(f => f.cantor).join() === 'Intruso' && ler('filaSalva').itens.map(f => f.cantor).join() === 'Beto'), 'Duas janelas: o pedido entrou nas duas, ou a fila salva foi trocada.');
+  await app.close(); await outra.evaluate(() => ligarControle());
+  await outra.waitForSelector('#filaAntes:not([hidden])', { timeout: 3000 }).catch(() => erros.push('Fechada a primeira janela, a segunda não ofereceu a fila.'));
+  confere(await outra.evaluate(() => { $('#filaAntesSim').onclick(); return !!canalTV && fila.map(f => f.cantor).join(); }) === 'Beto,Intruso', 'A segunda janela não assumiu a fila.');
+}
+
+await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes(), testarImprevistos(), testarJanelas()]);
 await navegador.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');
