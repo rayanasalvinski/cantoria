@@ -130,10 +130,21 @@
   .nome-perfil:hover { color:var(--mostarda); text-decoration:underline; }
   /* aba Músicas */
   #voltarMus { display:flex; align-items:center; gap:12px; margin:6px 0 10px; } #voltarMus b { font-size:1.2rem; }
-  .letras { position:sticky; top:68px; z-index:2; display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; padding:6px 0; background:var(--fundo); }
-  .letras button { min-width:34px; height:34px; border:0; border-radius:10px; background:var(--sup); font-weight:800; }
-  .letras button:hover { background:var(--mostarda); color:var(--escuro); }
-  .grupo-letra { margin:18px 0 8px; font-weight:800; font-size:1.5rem; color:var(--mostarda); scroll-margin-top:120px; }
+  .mus-grade { display:flex; align-items:flex-start; gap:8px; } #corpoMus { flex:1; min-width:0; }
+  .letras { position:sticky; top:76px; display:flex; flex-direction:column; flex:none; width:30px; height:min(660px, calc(100dvh - 190px)); margin-right:-8px; }
+  .letras button { flex:1; min-height:0; padding:0; border:0; border-radius:10px; background:none; color:var(--apagado); font-size:.8rem; font-weight:800; line-height:1; transition:background .15s, color .15s; }
+  .letras button:hover { color:var(--creme); background:var(--sup); }
+  .letras button[aria-current=true] { background:var(--mostarda); color:var(--escuro); }
+  .lista > .grupo-letra { grid-column:1 / -1; margin:14px 0 8px; font-weight:800; font-size:1.5rem; color:var(--mostarda); scroll-margin-top:80px; }
+  .blocos { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 390px), 1fr)); column-gap:12px; }
+  .blocos .item { content-visibility:auto; contain-intrinsic-size:auto 72px; } /* linha fora da tela não gasta processador */
+  .blocos > :is(.vazio, .sentinela) { grid-column:1 / -1; }
+  .arte-mini { position:relative; display:grid; place-items:center; flex:none; width:54px; height:54px; border-radius:15px; font-weight:800; font-size:1.5rem; letter-spacing:-.04em; color:rgba(29,22,6,.82); transition:transform .15s; }
+  .arte-mini .ic { position:absolute; opacity:0; transform:scale(.6); transition:opacity .15s, transform .15s; } .arte-mini span { transition:opacity .15s; }
+  .principal:is(:hover, :focus-visible) .arte-mini .ic { opacity:1; transform:none; } .principal:is(:hover, :focus-visible) .arte-mini span { opacity:0; }
+  .principal:active .arte-mini { transform:scale(.9); }
+  .mini.pulou .ic { animation:pulinho .35s ease-out; } @keyframes pulinho { 45% { transform:scale(1.45); } }
+  .mini.na-fila { color:var(--menta); }
   .grade-generos { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
   .genero { display:flex; flex-direction:column; justify-content:flex-end; min-height:96px; padding:14px; border:0; border-radius:20px; color:rgba(29,22,6,.9); text-align:left; transition:transform .12s; }
   .genero:hover { transform:translateY(-2px); } .genero b { font-weight:800; font-size:1.05rem; line-height:1.15; } .genero small { opacity:.75; }
@@ -445,6 +456,7 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-echo" viewBox="0 0 24 24"><path d="M8.5 8.5a5 5 0 0 0 0 7M5.5 5.5a9 9 0 0 0 0 13M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
@@ -495,8 +507,7 @@
       <input id="qMus" type="search" placeholder="Procurar nesta lista" autocomplete="off" aria-label="Procurar nesta lista"></div>
     <div class="chips" id="modosMus" role="tablist" aria-label="Ver músicas por"></div>
     <div id="voltarMus" hidden><button class="botao" id="voltarMusBtn">← Voltar</button> <b id="tituloMus"></b></div>
-    <div id="letrasMus" class="letras" hidden></div>
-    <div id="corpoMus"></div>
+    <div class="mus-grade"><div id="corpoMus"></div><nav id="letrasMus" class="letras" aria-label="Ir para a letra" hidden></nav></div>
   </section>
 
   <section id="fila" hidden>
@@ -1403,17 +1414,18 @@ $('#listaEspaco').onclick = async e => {
   if (!confirm(`Apagar "${m.titulo}" deste aparelho? Libera ${tamanho(m.audio.size)}. Isso não dá para desfazer (só restaurando um backup).`)) return;
   await loja('readwrite', s => s.delete(m.codigo)); await carregar(); avisar(`Música apagada. ${tamanho(m.audio.size)} liberados.`);
 };
+const naFila = codigo => fila.some(f => f.m.codigo === codigo);
 function linhaMusica(m, i, rank) { // rank: mostra a posição e quantas vezes foi cantada
   const c = esc(m.codigo), fav = favs.has(m.codigo);
   return `<li class="item">
     ${rank ? `<span class="pos ${i < 3 ? 'podio' : ''}">${i + 1}</span>` : ''}
     <button class="principal" data-cantar="${c}" aria-label="Cantar ${esc(m.titulo)}">
-      <span class="disco">${ic('play')}</span>
+      <span class="arte-mini" style="background:${fundoCapa(m.categoria)}" aria-hidden="true"><span>${esc(letraDe(m.titulo))}</span>${ic('play')}</span>
       <span class="textos"><b>${esc(m.titulo)}${nova(m) ? '<span class="etiqueta">nova</span>' : ''}</b>
         <small>${esc(m.artista)}${rank ? `, cantada ${vezes[m.codigo]} ${vezes[m.codigo] > 1 ? 'vezes' : 'vez'}` : ''}<span class="cod">nº ${c}</span></small>${trechos.has(m.codigo) ? `<small class="trecho">“${esc(trechos.get(m.codigo))}”</small>` : ''}</span>
     </button>
     <button class="mini" data-fav="${c}" aria-pressed="${fav}" title="${fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'}" aria-label="Favorita">${ic('heart')}</button>
-    <button class="mini" data-fila="${c}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic('plus')}</button>
+    <button class="mini ${naFila(m.codigo) ? 'na-fila' : ''}" data-fila="${c}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic(naFila(m.codigo) ? 'check' : 'plus')}</button>
     ${m.demo ? '' : `<button class="mini" data-mais="${c}" title="Mais opções" aria-label="Mais opções de ${esc(m.titulo)}">${ic('more')}</button>`}
   </li>`;
 }
@@ -1424,66 +1436,106 @@ function vazio(qBruto) {
   if (cat === NOVAS) return 'Nenhuma música adicionada nos últimos 30 dias.<br><button class="botao" data-aba="adicionar">Adicionar música</button>';
   return `Ainda não há músicas em ${esc(cat)}.<br><button class="botao" data-aba="adicionar">Adicionar música</button>`;
 }
-let limiteLista = 200, chaveLista = ''; // com milhares de músicas, a lista mostra 200 por vez (a busca procura em todas)
+// Lista em blocos: com milhares de músicas, monta 60 linhas e vai completando ao rolar (a busca procura em todas)
+const BLOCO = 60;
+const fimDaLista = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) maisBloco(e.target.parentElement); }), { rootMargin: '900px' });
+function montarLista(ul, musicas, { rank = false, grupos = false, chave = '' } = {}) {
+  const n = ul.chave === chave ? Math.max(BLOCO, ul.prontas) : BLOCO; // a mesma lista refeita continua onde estava
+  Object.assign(ul, { chave, musicas, rank, grupos, prontas: 0 });
+  ul.classList.add('blocos'); ul.innerHTML = '<li class="sentinela" aria-hidden="true"></li>'; maisBloco(ul, n);
+}
+function maisBloco(ul, n = BLOCO) {
+  const de = ul.prontas, ate = ul.prontas = Math.min(ul.musicas.length, de + n), fim = ul.lastElementChild;
+  fim.insertAdjacentHTML('beforebegin', ul.musicas.slice(de, ate).map((m, k) => {
+    const i = de + k, l = ul.grupos && letraDe(m.titulo);
+    return (l && (!i || letraDe(ul.musicas[i - 1].titulo) !== l) ? `<li class="grupo-letra" data-letra="${l}">${l}</li>` : '') + linhaMusica(m, i, ul.rank);
+  }).join(''));
+  fimDaLista.unobserve(fim); if (ate < ul.musicas.length) fimDaLista.observe(fim); // observar de novo confere na hora se ainda falta encher a tela
+}
+const ordem = new Intl.Collator('pt'), porTitulo = (a, b) => ordem.compare(a.titulo, b.titulo);
+const textosBusca = new WeakMap(); // texto já sem acento de cada música, para a busca não refazer a conta a cada letra
+function buscaDe(m) { let t = textosBusca.get(m); if (t == null) textosBusca.set(m, t = semAcento([m.codigo, m.titulo, m.artista, m.categoria].join(' '))); return t; }
+const esperar = (fn, ms = 120) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
+const cascata = l => { if (l) { l.classList.add('cascata'); setTimeout(() => l.classList.remove('cascata'), 700); } };
+const pular = b => { b.classList.remove('pulou'); void b.offsetWidth; b.classList.add('pulou'); };
 function render() {
   renderHist(); renderCapas(); if (!$('#musicas').hidden) renderMusicas(); // a aba Músicas só é montada quando está aberta
+  renderLista();
+}
+function renderLista() {
   const qBruto = $('#q').value.trim(), q = semAcento(qBruto);
   trechos = new Map();
-  $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...generos()].map(c => `<button class="chip" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('');
+  $('#chips').innerHTML = [TOP, NOVAS, 'Todas', FAV, ...generos()].map(c => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === cat}">${esc(c)}</button>`).join('');
   let achadas = visiveis()
     .filter(m => cat === 'Todas' || (cat === TOP ? vezes[m.codigo] : cat === NOVAS ? nova(m) : cat === FAV ? favs.has(m.codigo) : m.categoria === cat))
-    .filter(m => !q || combina(semAcento([m.codigo, m.titulo, m.artista].join(' ')), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
-    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
+    .filter(m => !q || combina(buscaDe(m), q) || (t => t && trechos.set(m.codigo, t))(trechoDaLetra(m, q)))
+    .sort(porTitulo);
   if (cat === TOP) achadas = achadas.sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 30);
-  if (cat + '|' + q !== chaveLista) { chaveLista = cat + '|' + q; limiteLista = 200; }
-  const resto = achadas.length - limiteLista;
-  $('#lista').innerHTML = achadas.length ? achadas.slice(0, limiteLista).map((m, i) => linhaMusica(m, i, cat === TOP)).join('')
-    + (resto > 0 ? `<li class="vazio"><button class="botao" id="maisLista">Mostrar mais (${resto} músicas)</button></li>` : '') : `<li class="vazio">${vazio(qBruto)}</li>`;
+  if (achadas.length) montarLista($('#lista'), achadas, { rank: cat === TOP, chave: cat + '|' + q });
+  else { $('#lista').chave = null; $('#lista').innerHTML = `<li class="vazio">${vazio(qBruto)}</li>`; }
 }
-$('#q').oninput = render;
+$('#q').oninput = esperar(renderLista);
 $('#q').onkeydown = e => { // digitou o número exato + Enter = canta na hora, como numa máquina de karaokê
   const m = catalogo.find(m => m.codigo === $('#q').value.trim());
   if (e.key === 'Enter' && m) pedirCantor(m, 'cantar');
 };
-$('#chips').onclick = e => { if (e.target.dataset.cat) { cat = e.target.dataset.cat; render(); syncBarra(); } };
+$('#chips').onclick = e => { if (e.target.dataset.cat) { cat = e.target.dataset.cat; renderLista(); cascata($('#lista')); syncBarra(); } };
 // ---------- Aba Músicas: por A–Z, artista, gênero, mais cantadas, novas e favoritas ----------
 const MODOS_MUS = [['az','A–Z'],['artistas','Artistas'],['generos','Gêneros'],['top','Mais cantadas'],['novas','Novas'],['favs','Favoritas']];
 let modoMus = 'az', filtroMus = null; // filtroMus: { tipo: 'artista'|'genero', valor }
 const letraDe = t => { const l = semAcento(t).charAt(0).toUpperCase(); return /[A-Z]/.test(l) ? l : '#'; };
-const porTitulo = (a, b) => a.titulo.localeCompare(b.titulo, 'pt');
 function renderMusicas() {
-  const q = semAcento($('#qMus').value.trim()), passa = m => !q || combina(semAcento([m.codigo, m.titulo, m.artista, m.categoria].join(' ')), q);
+  const q = semAcento($('#qMus').value.trim()), passa = m => !q || combina(buscaDe(m), q);
   $('#modosMus').innerHTML = MODOS_MUS.map(([k, r]) => `<button class="chip" role="tab" data-modo="${k}" aria-selected="${k === modoMus && !filtroMus}" aria-pressed="${k === modoMus}">${r}</button>`).join('');
   $('#voltarMus').hidden = !filtroMus; $('#tituloMus').textContent = filtroMus?.valor || '';
   $('#letrasMus').hidden = true;
-  const lista = (ms, rank) => ms.length ? `<ul class="lista">${ms.map((m, i) => linhaMusica(m, i, rank)).join('')}</ul>` : '<p class="vazio">Nenhuma música aqui ainda.</p>';
+  const chave = [modoMus, filtroMus?.valor, q].join('|'), nada = `<p class="vazio">${q ? 'Nenhuma música encontrada.' : 'Nenhuma música aqui ainda.'}</p>`;
+  const lista = (ms, opcoes) => {
+    if (!ms.length) return nada;
+    let ul = $('#corpoMus > .blocos'); if (!ul) { ul = document.createElement('ul'); ul.className = 'lista blocos'; $('#corpoMus').replaceChildren(ul); }
+    montarLista(ul, ms, { chave, ...opcoes }); // devolve nada: a lista já está na tela
+  };
   let html;
   if (filtroMus) html = lista(visiveis().filter(m => (filtroMus.tipo === 'artista' ? m.artista : m.categoria) === filtroMus.valor && passa(m)).sort(porTitulo));
   else if (modoMus === 'az') {
-    const grupos = new Map(); visiveis().filter(passa).sort(porTitulo).forEach(m => { const l = letraDe(m.titulo); grupos.set(l, [...(grupos.get(l) || []), m]); });
-    $('#letrasMus').hidden = grupos.size < 2;
-    $('#letrasMus').innerHTML = [...grupos.keys()].map(l => `<button data-ir-letra="${l}" aria-label="Ir para a letra ${l}">${l}</button>`).join('');
-    html = grupos.size ? [...grupos].map(([l, ms]) => `<h3 class="grupo-letra" id="letra-${l === '#' ? 'num' : l}">${l}</h3>${lista(ms)}`).join('') : lista([]);
+    const ms = visiveis().filter(passa).map(m => [letraDe(m.titulo), m]).sort((a, b) => (a[0] > b[0]) - (a[0] < b[0]) || porTitulo(a[1], b[1])); // # vem antes do A
+    const letras = [...new Set(ms.map(x => x[0]))];
+    $('#letrasMus').hidden = letras.length < 2;
+    $('#letrasMus').innerHTML = letras.map(l => `<button data-ir-letra="${l}" aria-label="Ir para a letra ${l}">${l}</button>`).join('');
+    html = lista(ms.map(x => x[1]), { grupos: true });
   } else if (modoMus === 'artistas') {
     const cont = new Map(); visiveis().filter(passa).forEach(m => cont.set(m.artista, (cont.get(m.artista) || 0) + 1));
-    html = cont.size ? `<ul class="lista">${[...cont].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([a, n]) => `<li class="item artista"><button class="principal" data-artista="${esc(a)}">
-      <span class="disco">${esc(letraDe(a))}</span><span class="textos"><b>${esc(a)}</b><small>${n} música${n > 1 ? 's' : ''}</small></span></button></li>`).join('')}</ul>` : lista([]);
+    html = cont.size ? `<ul class="lista artistas">${[...cont].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([a, n]) => `<li class="item artista"><button class="principal" data-artista="${esc(a)}">
+      <span class="disco">${esc(letraDe(a))}</span><span class="textos"><b>${esc(a)}</b><small>${n} música${n > 1 ? 's' : ''}</small></span></button></li>`).join('')}</ul>` : nada;
   } else if (modoMus === 'generos') {
-    html = `<div class="grade-generos">${generos().map((c, i) => { const n = visiveis().filter(m => m.categoria === c && passa(m)).length, [c1, c2] = CORES_CAPA[i % CORES_CAPA.length];
-      return n ? `<button class="genero" data-genero="${esc(c)}" style="background:linear-gradient(145deg,${c1},${c2})"><b>${esc(c)}</b><small>${n} música${n > 1 ? 's' : ''}</small></button>` : ''; }).join('')}</div>`;
-  } else if (modoMus === 'top') html = lista(visiveis().filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), true);
+    html = `<div class="grade-generos">${generos().map(c => { const n = visiveis().filter(m => m.categoria === c && passa(m)).length;
+      return n ? `<button class="genero" data-genero="${esc(c)}" style="background:${fundoCapa(c)}"><b>${esc(c)}</b><small>${n} música${n > 1 ? 's' : ''}</small></button>` : ''; }).join('')}</div>`;
+  } else if (modoMus === 'top') html = lista(visiveis().filter(m => vezes[m.codigo] && passa(m)).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]), { rank: true });
   else if (modoMus === 'novas') html = lista(visiveis().filter(m => nova(m) && passa(m)).sort((a, b) => b.criada - a.criada));
   else html = lista(visiveis().filter(m => favs.has(m.codigo) && passa(m)).sort(porTitulo));
-  $('#corpoMus').innerHTML = html;
+  if (html != null) $('#corpoMus').innerHTML = html;
+  marcarLetra();
 }
-$('#modosMus').onclick = e => { const k = e.target.closest('[data-modo]')?.dataset.modo; if (k) { modoMus = k; filtroMus = null; renderMusicas(); } };
-$('#voltarMusBtn').onclick = () => { filtroMus = null; renderMusicas(); };
-$('#qMus').oninput = renderMusicas;
-$('#letrasMus').onclick = e => { const l = e.target.closest('[data-ir-letra]')?.dataset.irLetra; if (l) $(`#letra-${l === '#' ? 'num' : l}`)?.scrollIntoView({ behavior: 'smooth' }); };
+$('#modosMus').onclick = e => { const k = e.target.closest('[data-modo]')?.dataset.modo; if (k) { modoMus = k; filtroMus = null; renderMusicas(); cascata($('#corpoMus .lista')); } };
+$('#voltarMusBtn').onclick = () => { filtroMus = null; renderMusicas(); cascata($('#corpoMus .lista')); };
+$('#qMus').oninput = esperar(renderMusicas);
+$('#letrasMus').onclick = e => {
+  const l = e.target.closest('[data-ir-letra]')?.dataset.irLetra, ul = $('#corpoMus > .blocos'); if (!l || !ul) return;
+  const ate = ul.musicas.findIndex(m => letraDe(m.titulo) === l) + BLOCO; // monta até a letra antes de ir
+  if (ate > ul.prontas) maisBloco(ul, ate - ul.prontas);
+  ul.querySelector(`[data-letra="${l}"]`).scrollIntoView();
+};
+function marcarLetra() { // destaca no índice a letra que está no alto da tela
+  if ($('#musicas').hidden || $('#letrasMus').hidden) return;
+  const titulos = [...$('#corpoMus').querySelectorAll('[data-letra]')], l = (titulos.findLast(t => t.getBoundingClientRect().top < 130) ?? titulos[0])?.dataset.letra;
+  $('#letrasMus').querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.irLetra === l));
+}
+let marcando = 0;
+addEventListener('scroll', () => { marcando ||= requestAnimationFrame(() => { marcando = 0; marcarLetra(); }); }, { passive: true });
 $('#corpoMus').onclick = e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.artista) { filtroMus = { tipo: 'artista', valor: d.artista }; renderMusicas(); return scrollTo(0, 0); }
-  if (d.genero) { filtroMus = { tipo: 'genero', valor: d.genero }; renderMusicas(); return scrollTo(0, 0); }
+  if (d.artista) { filtroMus = { tipo: 'artista', valor: d.artista }; renderMusicas(); cascata($('#corpoMus .lista')); return scrollTo(0, 0); }
+  if (d.genero) { filtroMus = { tipo: 'genero', valor: d.genero }; renderMusicas(); cascata($('#corpoMus .lista')); return scrollTo(0, 0); }
   $('#lista').onclick(e); // tocar, fila, favorita e ⋯ funcionam igual à lista do início
 };
 $('#lista').onclick = async e => {
@@ -1491,10 +1543,15 @@ $('#lista').onclick = async e => {
   const d = b.dataset;
   if (d.cat) { cat = d.cat; render(); return syncBarra(); }
   if (d.aba) return abrirAba(d.aba);
-  if (b.id === 'maisLista') { limiteLista += 500; return render(); }
   if (b.id === 'pedirBusca') { $('#formPedido').titulo.value = $('#q').value.trim(); return abrirAba('pedidos'); }
   const m = catalogo.find(x => x.codigo === (d.cantar || d.fila || d.fav || d.mais)); if (!m) return;
-  if (d.fav) { favs.has(m.codigo) ? favs.delete(m.codigo) : favs.add(m.codigo); salvarFavs(); return render(); }
+  if (d.fav) {
+    const fav = !favs.has(m.codigo); fav ? favs.add(m.codigo) : favs.delete(m.codigo); salvarFavs();
+    if (modoMus === 'favs' && !filtroMus && !$('#musicas').hidden) return renderMusicas();
+    if (cat === FAV && !$('#catalogo').hidden) return renderLista();
+    document.querySelectorAll(`[data-fav="${m.codigo}"]`).forEach(x => { x.setAttribute('aria-pressed', fav); x.title = fav ? 'Tirar das favoritas' : 'Guardar nas favoritas'; }); // só acende o coração
+    return pular(b);
+  }
   if (d.cantar) return pedirCantor(m, 'cantar');
   if (d.fila) return pedirCantor(m, 'fila');
   if (d.mais) folha(m.titulo, [
@@ -1526,19 +1583,22 @@ function abrirAba(aba, ir) {
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== aba);
   if (ir) { cat = ir === 'inicio' ? (Object.keys(vezes).length ? TOP : 'Todas') : ir; $('#q').value = ''; }
   render(); syncBarra(); scrollTo(0, 0);
-  const l = $(`#${aba} .lista`); if (l) { l.classList.add('cascata'); setTimeout(() => l.classList.remove('cascata'), 700); }
+  cascata($(`#${aba} .lista`));
 }
 $('#aleatoria').onclick = () => { const v = visiveis(); if (v.length) pedirCantor(v[Math.floor(Math.random() * v.length)], 'cantar'); };
 $('#atalhoControle').onclick = () => abrirControleTV();
 $('#atalhoTv').onclick = () => $('#tvTopo').click();
 $('#atalhoGuia').onclick = () => abrirGuia();
 const CORES_CAPA = [['#F7C25E','#E39A22'],['#FF9A7A','#F0623F'],['#9FE6CC','#4FBF98'],['#F6EFE3','#D9C9AE'],['#FFC9A8','#F08F5A'],['#C9E88A','#8FBF3C']];
+function fundoCapa(genero) { // cada gênero tem a sua cor; os criados pelas pastas também
+  const i = CATS.indexOf(genero), n = i >= 0 ? i : [...String(genero)].reduce((s, c) => s + c.charCodeAt(0), 0);
+  return `linear-gradient(145deg,${CORES_CAPA[n % CORES_CAPA.length]})`;
+}
 function renderCapas() { // mais cantadas: capa colorida pela categoria, sem precisar de imagem
   const top = visiveis().filter(m => vezes[m.codigo]).sort((a, b) => vezes[b.codigo] - vezes[a.codigo]).slice(0, 10);
   $('#maisCantadasBox').hidden = !top.length;
-  $('#capas').innerHTML = top.map(m => { const [c1, c2] = CORES_CAPA[Math.max(0, CATS.indexOf(m.categoria)) % CORES_CAPA.length];
-    return `<button class="capa" data-cantar="${esc(m.codigo)}" aria-label="Cantar ${esc(m.titulo)}"><span class="arte" style="background:linear-gradient(145deg,${c1},${c2})" aria-hidden="true">${esc(m.titulo.trim()[0] || '♪')}</span>
-      <b>${esc(m.titulo)}</b><small>cantada ${vezes[m.codigo]}×</small></button>`; }).join('');
+  $('#capas').innerHTML = top.map(m => `<button class="capa" data-cantar="${esc(m.codigo)}" aria-label="Cantar ${esc(m.titulo)}"><span class="arte" style="background:${fundoCapa(m.categoria)}" aria-hidden="true">${esc(m.titulo.trim()[0] || '♪')}</span>
+      <b>${esc(m.titulo)}</b><small>cantada ${vezes[m.codigo]}×</small></button>`).join('');
 }
 $('#capas').onclick = e => { const c = e.target.closest('[data-cantar]')?.dataset.cantar, m = catalogo.find(x => x.codigo === c); if (m) pedirCantor(m, 'cantar'); };
 document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => abrirAba(b.dataset.aba, b.dataset.ir));
@@ -1619,6 +1679,10 @@ function renderFila() {
       <button class="mini" data-tirar="${i}" title="Tirar da fila" aria-label="Tirar ${esc(f.m.titulo)} da fila">${ic('close')}</button></li>`).join('')
     : '<li class="vazio">A fila está vazia. Toque no + de uma música para pôr alguém para cantar.</li>';
   $('#comecar').hidden = $('#salvarPlaylist').hidden = !fila.length;
+  document.querySelectorAll('[data-fila]').forEach(b => { // o + vira ✓ enquanto a música está na fila
+    const esta = naFila(b.dataset.fila); if (b.classList.contains('na-fila') === esta) return;
+    b.classList.toggle('na-fila', esta); b.innerHTML = ic(esta ? 'check' : 'plus'); if (esta) pular(b);
+  });
   renderFesta(); enviarEstado();
 }
 $('#listaFila').onclick = e => {
