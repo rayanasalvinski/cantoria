@@ -262,7 +262,72 @@ async function testarPedidos() {
   confere(await cel.evaluate(() => $('#controle').scrollWidth <= innerWidth), 'A tela do celular ficou mais larga que o aparelho.');
 }
 
-await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos()]);
+// o que a revisão do código achou: ninguém perde a vez, a letra não se apaga, o QR religa, o modo criança chega ao celular
+async function testarProtecoes() {
+  const pagina = await abrirApp();
+  // HD desconectado: a fila fica inteira; só um arquivo faltando: pula só ele
+  const r = await pagina.evaluate(async () => {
+    const pasta = (n, abre) => ({ m: { codigo: n, titulo: n, artista: '', categoria: 'Outros', letra: [], pasta: true, caminho: n, arquivo: { getFile: async () => { if (!abre) throw new Error('sumiu'); return new File([], 'x.webm', { type: 'video/webm' }); } } }, cantor: n });
+    const nomes = () => fila.map(f => f.cantor).join(), de = cfg;
+    fila.push(pasta('P1'), pasta('P2'), pasta('P3')); renderFila();
+    cfg = async () => ({ async *values() { throw new Error('HD fora'); } }); await tocarFila();
+    const semHd = [nomes(), $('#palco').hidden, ler('filaSalva').itens.length];
+    fila.push({ m: catalogo[0], cantor: 'Ana' }, { m: catalogo[1], cantor: 'Beto' });
+    cfg = async () => ({ async *values() { yield 1; } }); tocarFila(); await new Promise(ok => setTimeout(ok, 300)); cfg = de;
+    const umFaltando = [nomes(), subindo?.cantor];
+    $('#proxima').onclick(); const duplo = [nomes(), subindo?.cantor]; // logo em seguida: é toque duplo
+    gravar('controleLivre', true); comandoRemoto({ tipo: 'comecar' }); await new Promise(ok => setTimeout(ok, 100));
+    const comecar = [nomes(), subindo?.cantor]; fecharPalco(); fila.length = 0;
+    // dois toques enquanto o arquivo ainda abre
+    const lenta = pasta('L1', true), abrir = lenta.m.arquivo.getFile; lenta.m.arquivo.getFile = async () => { await new Promise(ok => setTimeout(ok, 200)); return abrir(); };
+    fila.push(lenta, { m: catalogo[0], cantor: 'Ana' }); tocarFila(); tocarFila(); await new Promise(ok => setTimeout(ok, 500));
+    const abrindo = [nomes(), subindo?.cantor]; fecharPalco(); fila.length = 0; renderFila();
+    return { semHd, umFaltando, duplo, comecar, abrindo };
+  });
+  confere(JSON.stringify(r.semHd) === '["P1,P2,P3",true,3]', `HD desconectado mexeu na fila: ${JSON.stringify(r.semHd)}`);
+  for (const [k, v] of Object.entries(r)) if (k !== 'semHd') confere(v[0] === (k === 'abrindo' ? 'Ana' : 'Beto') && v[1] === (k === 'abrindo' ? 'L1' : 'Ana'), `Alguém perdeu a vez (${k}): ${JSON.stringify(v)}`);
+
+  // música na fila com cópia antiga: a letra nova aparece, e o zoom não a apaga
+  const z = await pagina.evaluate(async () => {
+    await loja('readwrite', s => s.put({ codigo: '20001', titulo: 'Minha', artista: 'Eu', categoria: 'Outros', criada: 0, letra: [], audio: new File([], 'v.webm', { type: 'video/webm' }) })); await carregar();
+    const velha = catalogo.find(m => m.codigo === '20001'); fila.push({ m: velha, cantor: 'Ana' });
+    await salvarExtras(velha, { letra: [{ t: 1, texto: 'Oi' }] }); await carregar();
+    await salvarExtras(velha, { zoom: 110 }); tocarFila(); await new Promise(ok => setTimeout(ok, 200));
+    const guardada = await loja('readonly', s => s.get('20001')), naVez = subindo.m.letra.length; fecharPalco();
+    return [guardada.letra.length, guardada.zoom, naVez];
+  });
+  confere(z.join() === '1,110,1', `O zoom apagou a letra, ou a letra nova não chegou à fila: ${z}`);
+
+  // o backup do dia espera a pergunta da pasta ser respondida
+  confere(await pagina.evaluate(async () => {
+    let n = 0; backupAutomatico = () => n++; folha('Liberar a pasta?', []); tentarBackup(); const antes = n;
+    $('#dlgFolha').close(); await new Promise(ok => setTimeout(ok, 1800)); return antes === 0 && n === 1;
+  }), 'O backup automático foi pulado por causa da pergunta da pasta.');
+
+  // internet falhou: como na biblioteca, o canal quebrado é devolvido de novo até alguém o remover
+  const q = await (await abrirProtegida()).evaluate(async () => {
+    let canal = null, rede = false;
+    supabaseCliente = async () => supa = { async removeChannel() { canal = null; }, channel: () => canal ??= { on() { return this; }, send() {},
+      subscribe(fn) { if (this.usado) return this; this.usado = true; setTimeout(() => fn(rede ? 'SUBSCRIBED' : 'CHANNEL_ERROR'), 20); return this; } } };
+    await ligarControle(); const antes = !!canalTV; rede = true;
+    await Promise.race([ligarControle(), new Promise(ok => setTimeout(ok, 1500))]); const depois = !!canalTV;
+    canal = null; rede = false; await entrarControle('BCDFGH'); rede = true; await Promise.race([entrarControle('BCDFGH'), new Promise(ok => setTimeout(ok, 1500))]);
+    return [antes, depois, !!canalCel];
+  });
+  confere(q.join() === 'false,true,true', `O QR não religou depois de uma falha: ${q}`);
+
+  // modo criança ligado com o celular já dentro
+  const { app, cel } = await ligarPar(() => catalogo.push({ codigo: '900001', titulo: 'Adulta', artista: 'X', categoria: 'Sertanejo', criada: 0, letra: [] }));
+  await cel.waitForFunction(() => catalogoCel.length === 3);
+  await app.evaluate(() => $('#criancaBtn').click());
+  await cel.waitForFunction(() => catalogoCel.length === 2, null, { timeout: 3000 }).catch(() => erros.push('O modo criança não mudou a lista do celular.'));
+  await cel.evaluate(() => { cmd({ tipo: 'fila', codigo: '900001', cantor: 'Ana' }); cmd({ tipo: 'fila', codigo: '10001', cantor: 'Bia', id: 'b' }); cmd({ tipo: 'trocar', id: 'b', codigo: '900001' }); });
+  await app.waitForTimeout(400);
+  confere(await app.evaluate(() => fila.map(f => f.m.codigo).join()) === '10001', 'No modo criança, o celular pôs na fila uma música que não é infantil.');
+}
+const abrirProtegida = async () => { const p = await (await navegador.newContext()).newPage(); vigiar(p); await p.goto(url, { waitUntil: 'load' }); return p; };
+
+await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes()]);
 await navegador.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');

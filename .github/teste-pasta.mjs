@@ -17,7 +17,29 @@ const r = await pagina.evaluate(async () => {
   const depois = await lerPastaMusicas(pasta), denovo = await lerPastaMusicas(pasta);
   return { antes: resumo(antes), depois: resumo(depois), denovo: resumo(denovo) };
 });
+// backup num aparelho e restauração em outro: favoritas, letras e ajustes das músicas da pasta vão junto
+const b64 = await pagina.evaluate(async () => {
+  const c = Object.entries(codigosPasta).find(([k]) => k.includes('Samba'))[1][0];
+  favs.add(c); salvarFavs(); vezes[c] = 7; gravar('vezes', vezes); gravar('playlists', [{ nome: 'Minhas', codigos: [c] }]);
+  const { blob } = await montarBackup(); return btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())));
+});
+const restaurar = async antesDeLer => { // a pasta pode ser escolhida antes ou depois de restaurar
+  const p = await (await navegador.newContext()).newPage(); await p.goto(process.argv[2] || 'http://127.0.0.1:8000/', { waitUntil: 'load' });
+  const v = await p.evaluate(async ([b64, antes]) => {
+    const arq = name => ({ kind: 'file', name, getFile: async () => new File([], name) }), dir = (name, itens) => ({ kind: 'directory', name, async *values() { yield* itens; } });
+    const pasta = dir('k', [dir('Novas', [arq('Outra - Primeira.mp4')]), dir('Samba', [arq('Céu - Lenda.mp4')])]);
+    if (antes) daPasta = await lerPastaMusicas(pasta);
+    await restaurarBackup(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.cantoria'));
+    const naHora = daPasta.find(m => m.titulo === 'Lenda')?.zoom;
+    const ms = await lerPastaMusicas(pasta), m = ms.find(m => m.titulo === 'Lenda');
+    return { fav: favs.has(m.codigo), vezes: vezes[m.codigo], pl: playlists.find(p => p.nome === 'Minhas')?.codigos[0] === m.codigo, zoom: m.zoom, melodia: m.melodia, naHora, unicos: new Set(ms.map(m => m.codigo)).size };
+  }, [b64, antesDeLer]);
+  return v;
+};
+const [comPasta, semPasta] = [await restaurar(true), await restaurar(false)];
 await navegador.close();
+for (const v of [comPasta, semPasta]) assert.deepEqual({ ...v, naHora: 0 }, { fav: true, vezes: 7, pl: true, zoom: 120, melodia: 'gravada', naHora: 0, unicos: 2 }, 'restaurar perdeu dados das músicas da pasta');
+assert.equal(comPasta.naHora, 120, 'o ajuste restaurado vale sem reler a pasta');
 const de = (ms, t) => ms.find(m => m.titulo === t);
 assert.equal(r.depois.length, 3, 'oculto e vídeo só com código ficam de fora');
 assert.equal(de(r.depois, 'Lenda').codigo, de(r.antes, 'Lenda').codigo, 'mudar de subpasta manteve o código');
