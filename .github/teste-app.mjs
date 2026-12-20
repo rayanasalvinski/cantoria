@@ -55,7 +55,7 @@ for (const aba of ['catalogo', 'musicas', 'fila']) {
 }
 }
 
-async function testarTv() {
+async function abrirComVideos() {
 const pagina = await abrirApp();
 // vídeo pequeno com a letra na imagem, gravado na hora
 await pagina.evaluate(async () => {
@@ -69,15 +69,25 @@ await pagina.evaluate(async () => {
   for (const k of [1, 2]) catalogo.push({ codigo: `99000${k}`, titulo: `Vídeo ${k}`, artista: 'Teste', categoria: 'Outros', criada: 0, letra: [], audio });
   const p = ['990001', '10001', '10002']; p.forEach((c, i) => fila.push({ m: catalogo.find(m => m.codigo === c), cantor: 'ABC'[i] })); renderFila();
 });
+return pagina;
+}
+
+async function testarTv() {
+const pagina = await abrirComVideos();
 const abrindo = pagina.waitForEvent('popup');
 await pagina.evaluate(() => abrirJanelaTv('width=1280,height=720'));
 const tv = await abrindo; vigiar(tv); await tv.setViewportSize({ width: 1920, height: 1080 }); await tv.waitForTimeout(400);
 confere(await tv.locator('#espFila .item').count() === 3, 'A TV não mostrou a fila antes da música.');
+await pagina.evaluate(() => { gravar('tema', 'natal'); efeitos.ligar(); }); await tv.waitForTimeout(300);
+const pintado = () => tv.evaluate(() => { const c = document.querySelector('#efeito'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); });
+confere(await pintado(), 'Os efeitos do tema não apareceram na espera da TV.');
 await foto(tv, 'tv-espera');
 confere(await tv.evaluate(() => document.compatMode === 'CSS1Compat' && !!document.querySelector('link[rel=stylesheet]')), 'A janela da TV abriu sem o estilo do app.');
 await pagina.evaluate(() => { tocarFila(); });
 await tv.waitForTimeout(1200);
-confere(await tv.locator('#contagem').isVisible(), 'A contagem não apareceu na TV.');
+confere(await tv.locator('#contagem .chamada').textContent() === 'AgoraAVídeo 1', 'A TV não chamou quem vai cantar.');
+await foto(tv, 'tv-chamada'); await foto(pagina, 'mac-chamada');
+await tv.waitForFunction(() => document.querySelector('#contagem').textContent === '3', null, { timeout: 4000 }).catch(() => erros.push('A contagem não apareceu na TV.'));
 await pagina.waitForFunction(() => atual && $('#player').currentTime > 2.5, null, { timeout: 15000 });
 const medir = () => pagina.evaluate(() => { const v = tv.document.querySelector('#player'), r = v.getBoundingClientRect();
   return { atraso: Math.abs(v.currentTime - $('#player').currentTime), larg: r.width, alt: r.height, mudo: v.muted, pausado: v.paused }; });
@@ -85,6 +95,14 @@ let m = await medir();
 confere(m.larg === 1920 && m.alt === 1080, `O vídeo não ocupou a TV toda: ${m.larg}×${m.alt}.`);
 confere(m.atraso < 0.15, `O vídeo da TV está ${m.atraso.toFixed(2)} s fora do som.`);
 confere(m.mudo, 'O vídeo da TV não está mudo.');
+confere(!await pintado(), 'Os efeitos continuaram na TV durante a música.');
+confere(!await tv.locator('#aSeguir').isVisible(), 'O aviso de quem é o próximo apareceu cedo demais.');
+await pagina.click('#maisPalco'); await pagina.getByText('Zoom do vídeo: 100%').click(); await pagina.getByText('133%').click();
+await tv.waitForTimeout(200);
+confere(await tv.evaluate(() => document.querySelector('#player').getBoundingClientRect().width) > 2500 && await pagina.getByText('133% (agora)').isVisible(), 'O zoom não chegou à TV.');
+await foto(tv, 'tv-zoom'); await foto(pagina, 'mac-zoom');
+confere(await pagina.evaluate(() => loja('readonly', s => s.get('990001'))).then(m => m?.zoom === 133), 'O zoom não ficou guardado.');
+await pagina.getByText('100%, sem zoom').click(); await pagina.click('#dlgFolha [data-fechar]');
 await foto(tv, 'tv-video'); await foto(pagina, 'mac-mesa');
 await pagina.click('#barraBaixo [data-aba=fila]');
 await pagina.click('#listaFila [data-mover="1"][data-para="0"]');
@@ -100,7 +118,10 @@ await pagina.evaluate(() => $('#dlgControle').close());
 await pagina.click('#pausa'); await pagina.waitForTimeout(400);
 m = await medir(); confere(m.pausado && m.atraso < 0.1, 'A pausa não chegou à TV.');
 await pagina.click('#pausa');
+await tv.waitForFunction(() => !document.querySelector('#aSeguir').hidden, null, { timeout: 15000 }).then(() => tv.waitForTimeout(600)).then(() => foto(tv, 'tv-a-seguir')).catch(() => erros.push('A TV não avisou quem é o próximo.'));
+confere(/^A seguir: C, com /.test(await tv.locator('#aSeguir').textContent()), 'O aviso do próximo veio com o nome errado.');
 await pagina.waitForFunction(() => !$('#nota').hidden, null, { timeout: 25000 });
+await pagina.evaluate(() => efeitos.festejar()); await tv.waitForTimeout(700); confere(await pintado(), 'Os fogos não apareceram na TV.');
 await tv.waitForTimeout(400);
 confere(await tv.locator('#nota').isVisible() && !await tv.locator('#notaSeguir').isVisible(), 'A nota não apareceu certa na TV.');
 await foto(tv, 'tv-nota'); await foto(pagina, 'mac-nota');
@@ -109,6 +130,17 @@ await tv.waitForFunction(() => !!document.querySelector('#letra .linha.atual')?.
 await foto(tv, 'tv-letra'); await foto(pagina, 'mac-letra');
 await tv.close(); await pagina.waitForTimeout(600);
 confere(await pagina.evaluate(() => !!atual && !document.body.classList.contains('com-tv')), 'Fechar a janela da TV devia manter a música e devolver o palco.');
+await pagina.click('#sair');
+}
+
+async function testarPalco() { // sem a TV
+const pagina = await abrirComVideos();
+// pular durante a chamada: só a segunda música começa, e a tela da primeira não volta
+await pagina.evaluate(() => { fila.length = 0; for (const c of ['10001', '10002']) fila.push({ m: catalogo.find(m => m.codigo === c), cantor: c }); tocarFila(); });
+await pagina.waitForTimeout(600); await pagina.click('#proxima'); await pagina.waitForTimeout(2800);
+confere(await pagina.locator('#contagem').isVisible(), 'Pular durante a chamada apagou a chamada seguinte.');
+await pagina.waitForFunction(() => !!atual, null, { timeout: 9000 });
+confere(await pagina.evaluate(() => atual.item.cantor === '10002' && $('#contagem').hidden && $('#aSeguir').hidden), 'Pular durante a chamada começou a música errada.');
 await pagina.click('#sair');
 
 // sem a TV: vídeo na tela toda e botões que somem
@@ -125,7 +157,7 @@ await pagina.click('#sair');
 }
 
 // app e celular conversando por um canal de mentira (BroadcastChannel no lugar do Supabase)
-async function testarCelular() {
+async function ligarPar(preparar = () => {}) {
   const contexto = await navegador.newContext({ viewport: { width: 1440, height: 860 } });
   const canalFalso = () => { supabaseCliente = async () => supa = { removeChannel() {}, channel(nome) {
     const bc = new BroadcastChannel(nome), ouvintes = [];
@@ -134,13 +166,20 @@ async function testarCelular() {
   } }; };
   const app = await contexto.newPage(); vigiar(app);
   await app.goto(url, { waitUntil: 'load' }); await app.evaluate(canalFalso);
-  await app.evaluate(() => { $('#convite').hidden = true; return abrirControleTV(); });
+  await app.evaluate(preparar); await app.evaluate(() => { $('#convite').hidden = true; return abrirControleTV(); });
   const codigo = await app.evaluate(() => codigoTV);
   await foto(app, 'qr-opcao'); await app.evaluate(() => $('#dlgControle').close());
+  const novoCelular = async () => {
   const cel = await contexto.newPage(); vigiar(cel); await cel.setViewportSize({ width: 390, height: 800 });
   await cel.goto(url, { waitUntil: 'load' }); await cel.evaluate(canalFalso);
   await cel.evaluate(c => { abrirControleTV = async () => {}; entrarControle(c); }, codigo); // as duas abas dividem o armazenamento: sem isto, o celular também viraria TV
-  await cel.waitForSelector('#ctlLista .item'); await cel.fill('#ctlNome', 'Ana');
+  await cel.waitForSelector('#ctlLista .item'); return cel;
+  };
+  return { app, codigo, canalFalso, novoCelular, cel: await novoCelular() };
+}
+async function testarCelular() {
+  const { app, cel, codigo, canalFalso } = await ligarPar();
+  await cel.fill('#ctlNome', 'Ana');
   confere(!await cel.locator('#ctlBotoes').isVisible() && await cel.locator('[data-ctl-agora]').count() === 0, 'O celular do convidado mostrou os botões de controlar a música.');
   await foto(cel, 'celular-convidado');
 
@@ -173,7 +212,57 @@ async function testarCelular() {
   confere(!await app.locator('#filaAntes').isVisible(), 'O app ofereceu a fila de outro dia.');
 }
 
-await Promise.all([testarLista(), testarTv(), testarCelular()]);
+// catálogo grande no celular, e cada um cuidando do seu pedido
+async function testarPedidos() {
+  const { app, cel, novoCelular } = await ligarPar(() => {
+    for (let i = 0; i < 2800; i++) catalogo.push({ codigo: String(900001 + i), titulo: `${String.fromCharCode(65 + i % 26)} música ${i}`, artista: `Artista ${i % 300}`, categoria: CATS[i % CATS.length], criada: 0, letra: [] });
+    vezes['900030'] = 5; vezes['900031'] = 9;
+  });
+  const linhas = () => cel.locator('#ctlLista .item').count();
+  await cel.waitForFunction(() => catalogoCel.length >= 2800, null, { timeout: 5000 }).catch(() => erros.push('O celular não recebeu o catálogo inteiro.'));
+  confere(await linhas() < 300, 'O celular montou todas as músicas de uma vez.');
+  const antes = await linhas();
+  await cel.evaluate(() => $('#controle').scrollTo(0, 1e6)); await cel.waitForTimeout(500);
+  confere(await linhas() > antes, 'A lista do celular não cresceu ao rolar.');
+  await cel.selectOption('#ctlLetra select', 'T'); await cel.waitForTimeout(400);
+  confere(await cel.evaluate(() => { const y = $('#ctlLista [data-letra=T]').getBoundingClientRect().top; return y >= -5 && y < 400; }), 'O celular não foi para a letra T.');
+  await foto(cel, 'celular-letra');
+  const onde = await cel.evaluate(() => $('#controle').scrollTop);
+  await app.evaluate(() => { enviarCatalogo(); enviarEstado(); }); await cel.waitForTimeout(500);
+  confere(Math.abs(await cel.evaluate(() => $('#controle').scrollTop) - onde) < 80, 'Outro celular entrar fez a lista pular.');
+  await cel.click('#ctlChips [data-cat="Top 30"]');
+  confere(await cel.locator('#ctlLista .item b').allTextContents().then(t => t.length === 2 && t[0].endsWith('música 30')), 'As mais cantadas não apareceram em ordem no celular.');
+  const genero = await cel.evaluate(() => catalogoCel.at(-1).categoria); await cel.click(`#ctlChips [data-cat="${genero}"]`);
+  confere(await cel.evaluate(g => $('#ctlLista').musicas.length > 100 && $('#ctlLista').musicas.every(m => m.categoria === g), genero), 'O filtro de gênero do celular falhou.');
+  await cel.click('#ctlChips [data-cat="Todas"]'); await cel.fill('#ctlBusca', 'musica 2799'); await cel.waitForTimeout(300);
+  confere(await cel.getByText('R música 2799').count() === 1, 'A busca do celular não achou a música.');
+
+  // pedir, trocar (mesmo lugar) e tirar; o outro celular não vê os botões
+  await app.evaluate(() => { gravar('filaJusta', false); fila.push({ m: catalogo[0], cantor: 'Beto' }); renderFila(); });
+  await cel.fill('#ctlNome', 'Ana'); await cel.click('#ctlLista [data-ctl-fila="902800"]');
+  await app.waitForFunction(() => fila.length === 2);
+  await app.evaluate(() => { fila.push({ m: catalogo[1], cantor: 'Caio' }); renderFila(); });
+  await cel.waitForFunction(() => document.querySelectorAll('#ctlFila .item').length === 3);
+  confere(await cel.locator('#ctlFila [data-trocar]').count() === 1 && await cel.locator('#ctlFila [data-tirar]').count() === 1, 'O celular devia poder mexer só no próprio pedido.');
+  await cel.evaluate(() => $('#ctlFila').scrollIntoView()); await foto(cel, 'celular-meu-pedido');
+  await cel.click('#ctlFila [data-trocar]'); await cel.fill('#ctlBusca', 'musica 2798'); await cel.waitForTimeout(300); await cel.evaluate(() => $('#controle').scrollBy(0, 400)); await cel.waitForTimeout(200); await foto(cel, 'celular-trocar');
+  confere(await cel.evaluate(() => { const t = $('#ctlTroca').getBoundingClientRect(); return t.top >= $('#controle .topo').getBoundingClientRect().bottom - 1; }), 'O aviso de troca ficou atrás do topo.');
+  await cel.click('#ctlLista [data-ctl-fila="902799"]');
+  await app.waitForFunction(() => fila[1].m.codigo === '902799', null, { timeout: 3000 }).catch(() => erros.push('Trocar a música não manteve o lugar na fila.'));
+  confere(await app.evaluate(() => fila.map(f => f.cantor).join()) === 'Beto,Ana,Caio', 'Trocar mexeu na ordem da fila.');
+  confere(!await cel.locator('#ctlTroca').isVisible(), 'O aviso de troca não sumiu.');
+  await cel.evaluate(() => cmd({ tipo: 'tirar' })); await app.waitForTimeout(200); // sem id não mexe em ninguém
+  confere(await app.evaluate(() => fila.length) === 3, 'Um pedido sem id tirou alguém da fila.');
+  cel.once('dialog', d => d.accept()); await cel.click('#ctlFila [data-tirar]');
+  await app.waitForFunction(() => fila.map(f => f.cantor).join() === 'Beto,Caio', null, { timeout: 3000 }).catch(() => erros.push('Tirar não removeu só o próprio pedido.'));
+  await cel.fill('#ctlBusca', ''); await cel.waitForTimeout(300); await cel.locator('#ctlLista [data-ctl-fila]').first().click(); await app.waitForFunction(() => fila.length === 3);
+  await cel.evaluate(() => localStorage.removeItem('meusPedidos')); // as abas dividem o armazenamento; um aparelho de verdade começa vazio
+  const outro = await novoCelular(); await outro.waitForFunction(() => document.querySelectorAll('#ctlFila .item').length === 3);
+  confere(await outro.locator('#ctlFila .meu').count() === 0, 'Outro celular viu os botões de um pedido que não é dele.');
+  confere(await cel.evaluate(() => $('#controle').scrollWidth <= innerWidth), 'A tela do celular ficou mais larga que o aparelho.');
+}
+
+await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos()]);
 await navegador.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');

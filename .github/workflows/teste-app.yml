@@ -14,7 +14,8 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: |
-          python3 -m http.server 8000 --bind 127.0.0.1 &
+          # servidor comum, com fila de conexões maior: as partes do teste abrem o app ao mesmo tempo
+          python3 -c "import http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=8000, bind='127.0.0.1')" &
           sleep 1
           node .github/teste-app.mjs http://127.0.0.1:8000/
           node .github/teste-pasta.mjs http://127.0.0.1:8000/

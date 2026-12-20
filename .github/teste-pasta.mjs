@@ -6,9 +6,9 @@ await pagina.goto(process.argv[2] || 'http://127.0.0.1:8000/', { waitUntil: 'loa
 const r = await pagina.evaluate(async () => {
   const dir = (name, itens) => ({ kind: 'directory', name, async *values() { yield* itens; } });
   const arq = name => ({ kind: 'file', name, getFile: async () => new File([], name) });
-  const resumo = ms => ms.map(({ codigo, titulo, artista, categoria, caminho, melodia, criada }) => ({ codigo, titulo, artista, categoria, caminho, melodia, nova: criada > 0 }));
+  const resumo = ms => ms.map(({ codigo, titulo, artista, categoria, caminho, melodia, zoom, criada }) => ({ codigo, titulo, artista, categoria, caminho, melodia, zoom, nova: criada > 0 }));
   const antes = await lerPastaMusicas(dir('k', [dir('MPB', [arq('Céu - Lenda.mp4'), arq('Djavan - Oceano.mp4')])]));
-  await salvarExtras(antes[0], { melodia: 'gravada' });
+  await salvarExtras(antes[0], { melodia: 'gravada', zoom: 120 });
   const pasta = dir('k', [
     dir('MPB', [arq('Djavan - Oceano.mp4')]),
     dir('Samba', [arq('Céu - Lenda.mp4'.normalize('NFD')), arq('._Céu - Lenda.mp4')]),
@@ -23,6 +23,7 @@ assert.equal(r.depois.length, 3, 'oculto e vídeo só com código ficam de fora'
 assert.equal(de(r.depois, 'Lenda').codigo, de(r.antes, 'Lenda').codigo, 'mudar de subpasta manteve o código');
 assert.equal(de(r.depois, 'Lenda').categoria, 'Samba');
 assert.equal(de(r.depois, 'Lenda').melodia, 'gravada', 'a melodia gravada foi junto');
+assert.equal(de(r.depois, 'Lenda').zoom, 120, 'o zoom do vídeo foi junto');
 assert.equal(de(r.depois, 'Oceano').codigo, de(r.antes, 'Oceano').codigo);
 assert.equal(de(r.depois, 'If').nova, true);
 assert.equal(new Set(r.depois.map(m => m.codigo)).size, 3, 'códigos sem repetição');
