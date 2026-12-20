@@ -370,6 +370,7 @@
   /* vídeo com a letra na imagem: ocupa a tela toda; título e botões ficam por cima e somem quando ninguém mexe */
   #palco.so-video .palco-centro { position:absolute; inset:0; z-index:0; padding:0; background:#000; }
   #palco.so-video #player { width:100%; max-width:none; height:100%; border-radius:0; }
+  @media (min-aspect-ratio:3/2) and (max-aspect-ratio:2/1) { #palco.so-video.esticar #player { object-fit:fill; } } /* vídeo 4:3 em tela larga: preenche em vez de deixar faixas pretas dos lados */
   #palco.so-video .palco-topo, #palco.so-video .dock { z-index:1; transition:opacity .35s; }
   #palco.so-video .palco-topo { padding-bottom:50px; background:linear-gradient(rgba(5,18,16,.85), transparent); }
   #palco.so-video .dock { max-width:none; padding-top:60px; background:linear-gradient(transparent, rgba(5,18,16,.9)); }
@@ -771,7 +772,8 @@
   <details><summary>TV e controle pelo celular</summary>
     <ul><li>No botão de <b>TV</b> do topo, toque em <b>Enviar para a TV</b>: o show abre em outra janela, na TV, e este aparelho vira a mesa de controle. Durante a música dá para procurar outras, mexer na fila, pausar e mudar o tom sem aparecer na TV. Entre as músicas, a TV mostra a fila, o placar e o QR code. Para voltar, toque em <b>Fechar a TV</b>.</li>
       <li>Antes de cada música, a TV <b>chama quem vai cantar</b>; perto do fim, avisa quem é o próximo.</li>
-      <li>Vídeo com bordas pretas? Durante a música, no botão ⋮, use <b>Zoom do vídeo</b>. O app lembra o ajuste daquela música. Zoom demais corta as beiradas, e a letra pode ir junto.</li>
+      <li>Os vídeos antigos, mais quadrados, são esticados para preencher a tela. Para voltar ao formato original, durante a música, toque em ⋮ e em <b>Vídeos no formato original</b>.</li>
+      <li>Ainda sobraram bordas pretas? Durante a música, no botão ⋮, use <b>Zoom do vídeo</b>. O app lembra o ajuste daquela música. Zoom demais corta as beiradas, e a letra pode ir junto.</li>
       <li>O botão amarelo <b>Entrar na fila</b> mostra o QR code bem grande (na TV também). Com ele, cada pessoa lê o QR code e, pelo próprio celular, escolhe música, entra na fila, manda reações e vota no fim. Para os convidados também pausarem, pularem e mudarem o tom, ligue <b>Celulares controlam a música</b> na janela do QR code. O celular mostra quanto tempo falta para a vez de cada um, avisa e vibra quando a pessoa é a próxima, e quem não acha a música pode <b>pedir</b> por ali mesmo. Errou a música? Na fila do celular, use <b>Trocar</b> (mantém o lugar) ou <b>Tirar</b>, que só aparecem nos pedidos feitos naquele aparelho.</li>
       <li>O QR code <b>não muda</b>: dá para imprimir e colar na parede pelo botão de TV. Sempre que o Cantoria estiver aberto, quem ler o QR entra direto na fila. Para tirar quem já entrou, use <b>Trocar o código do QR</b>.</li>
       <li>Na janela do controle, <b>Convidar pelo WhatsApp</b> manda o link pronto para o grupo da família.</li></ul></details>
@@ -2321,6 +2323,7 @@ async function contagem(sessao, item) { // chama quem vai cantar e conta 3, 2, 1
 }
 const esconderContagem = () => { $('#contagem').hidden = true; $('#contagem').textContent = ''; };
 async function tocarFila() {
+  encherTv();
   efeitos.limparFogos();
   fecharVotacao(); $('#cumpriu').hidden = true;
   clearInterval(timerNota);
@@ -2754,6 +2757,12 @@ function aplicarZoom(z = 100) { // amplia sem sair da área do vídeo: o que pas
   const p = $('#player'), corte = `${50 - 5000 / z}%`;
   p.style.transform = z > 100 ? `scale(${z / 100})` : ''; p.style.clipPath = z > 100 ? `inset(${corte})` : '';
 }
+let esticar = ler('esticar', true);
+function aplicarFormato() { // só os vídeos no formato antigo (4:3); os largos já preenchem, e os de celular em pé ficariam deformados
+  const p = $('#player'), f = p.videoWidth / p.videoHeight;
+  $('#palco').classList.toggle('esticar', esticar && f > 1.2 && f < 1.55);
+}
+$('#player').addEventListener('loadedmetadata', aplicarFormato);
 function escolherZoom() {
   if (!atual) return;
   const m = atual.item.m, agora = m.zoom || 100;
@@ -2764,7 +2773,8 @@ function escolherZoom() {
   } })));
 }
 $('#maisPalco').onclick = () => folha('Opções', [
-  ...(atual && $('#palco').classList.contains('so-video') ? [{ rotulo: `Zoom do vídeo: ${atual.item.m.zoom || 100}%`, icone: 'expand', fn: escolherZoom }] : []),
+  ...(atual && $('#palco').classList.contains('so-video') ? [{ rotulo: `Zoom do vídeo: ${atual.item.m.zoom || 100}%`, icone: 'expand', fn: escolherZoom },
+    { rotulo: esticar ? 'Vídeos no formato original (com faixas dos lados)' : 'Esticar os vídeos para preencher a tela', icone: 'expand', fn: () => { esticar = !esticar; gravar('esticar', esticar); aplicarFormato(); } }] : []),
   ...(atual && !atual.amostras ? [{ rotulo: atual.ensaio ? 'Parar de ensaiar' : 'Ensaiar esta linha (repete)', icone: 'note', fn: alternarEnsaio }] : []),
   ...(atual ? [{ rotulo: gravador ? 'Parar a gravação' : 'Gravar a apresentação', icone: 'mic', fn: () => gravador ? pararGravacao().then(guardarGravacao) : comecarGravacao() }] : []),
   ...acoesGravacao(),
@@ -2805,6 +2815,7 @@ function abrirJanelaTv(onde) {
   d.body.replaceChildren(d.importNode($('body > svg'), true), copiaTv($('#palco'), d), copiaTv($('#espera'), d));
   const cheia = d.createElement('button'); cheia.id = 'tvCheia'; cheia.className = 'botao forte'; cheia.textContent = 'Tela cheia';
   cheia.onclick = d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen();
+  tv.onmessage = e => { if (e.source === window && e.data === 'cheia') d.documentElement.requestFullscreen().catch(erro => console.warn('A TV não entrou em tela cheia.', erro)); };
   const qr = d.createElement('div'); qr.id = 'tvQr'; qr.hidden = true;
   const cv = d.createElement('canvas'); cv.id = 'efeito'; cv.setAttribute('aria-hidden', true);
   d.body.append(qr, cheia, cv); efeitosTv = criarEfeitos(tv, cv); efeitosTv.ligar();
@@ -2819,6 +2830,11 @@ function abrirJanelaTv(onde) {
   renderEspera(); espelharTv(); mexeu();
   clearInterval(timerTvVideo); timerTvVideo = setInterval(acertarVideoTv, 250);
   abrirControleTV({ mostrar: false }); // para o QR code aparecer na TV entre as músicas
+}
+// a TV entra em tela cheia quando a fila começa por um clique aqui (o navegador só deixa com um clique); numa tela só, cobriria os controles
+function tvEmOutraTela() { return !!window.screen.isExtended && (tv.screen.availLeft !== window.screen.availLeft || tv.screen.availTop !== window.screen.availTop); }
+function encherTv() {
+  if (tvAberta() && !tv.document.fullscreenElement && navigator.userActivation?.isActive && tvEmOutraTela()) tv.postMessage('cheia', { targetOrigin: location.origin, delegate: 'fullscreen' });
 }
 function fecharTv() {
   if (!tv) return;

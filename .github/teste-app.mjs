@@ -59,14 +59,15 @@ async function abrirComVideos() {
 const pagina = await abrirApp();
 // vídeo pequeno com a letra na imagem, gravado na hora
 await pagina.evaluate(async () => {
-  const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d');
-  const gr = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' }), partes = [];
-  gr.ondataavailable = e => partes.push(e.data); gr.start();
-  const t0 = performance.now();
-  while (performance.now() - t0 < 10000) { const t = performance.now() - t0; g.fillStyle = '#234'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#fff'; g.font = '30px sans-serif'; g.fillText(`Letra ${(t / 1000).toFixed(1)}`, 80, 100); await new Promise(requestAnimationFrame); }
-  await new Promise(ok => { gr.onstop = ok; gr.stop(); });
-  const audio = new File(partes, 'v.webm', { type: 'video/webm' });
-  for (const k of [1, 2]) catalogo.push({ codigo: `99000${k}`, titulo: `Vídeo ${k}`, artista: 'Teste', categoria: 'Outros', criada: 0, letra: [], audio });
+  const t0 = performance.now(), gravarVideo = async (k, altura) => { // 1: formato antigo (4:3); 2: largo (16:9)
+    const c = document.createElement('canvas'); c.width = 320; c.height = altura; const g = c.getContext('2d');
+    const gr = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' }), partes = [];
+    gr.ondataavailable = e => partes.push(e.data); gr.start();
+    while (performance.now() - t0 < 10000) { const t = performance.now() - t0; g.fillStyle = '#234'; g.fillRect(0, 0, 320, altura); g.fillStyle = '#fff'; g.font = '30px sans-serif'; g.fillText(`Letra ${(t / 1000).toFixed(1)}`, 80, 100); await new Promise(requestAnimationFrame); }
+    await new Promise(ok => { gr.onstop = ok; gr.stop(); });
+    return { codigo: `99000${k}`, titulo: `Vídeo ${k}`, artista: 'Teste', categoria: 'Outros', criada: 0, letra: [], audio: new File(partes, 'v.webm', { type: 'video/webm' }) };
+  };
+  catalogo.push(...await Promise.all([gravarVideo(1, 240), gravarVideo(2, 180)]));
   const p = ['990001', '10001', '10002']; p.forEach((c, i) => fila.push({ m: catalogo.find(m => m.codigo === c), cantor: 'ABC'[i] })); renderFila();
 });
 return pagina;
@@ -83,7 +84,9 @@ const pintado = () => tv.evaluate(() => { const c = document.querySelector('#efe
 confere(await pintado(), 'Os efeitos do tema não apareceram na espera da TV.');
 await foto(tv, 'tv-espera');
 confere(await tv.evaluate(() => document.compatMode === 'CSS1Compat' && !!document.querySelector('link[rel=stylesheet]')), 'A janela da TV abriu sem o estilo do app.');
-await pagina.evaluate(() => { tocarFila(); });
+confere(await pagina.evaluate(() => !tvEmOutraTela()), 'Com uma tela só, a TV não pode cobrir os controles.');
+await pagina.evaluate(() => { tvEmOutraTela = () => true; tocarFila(); });
+await tv.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 1000 }).catch(() => erros.push('A TV não entrou em tela cheia ao começar a fila.'));
 await tv.waitForTimeout(1200);
 confere(await tv.locator('#contagem .chamada').textContent() === 'AgoraAVídeo 1', 'A TV não chamou quem vai cantar.');
 await foto(tv, 'tv-chamada'); await foto(pagina, 'mac-chamada');
@@ -93,6 +96,8 @@ const medir = () => pagina.evaluate(() => { const v = tv.document.querySelector(
   return { atraso: Math.abs(v.currentTime - $('#player').currentTime), larg: r.width, alt: r.height, mudo: v.muted, pausado: v.paused }; });
 let m = await medir();
 confere(m.larg === 1920 && m.alt === 1080, `O vídeo não ocupou a TV toda: ${m.larg}×${m.alt}.`);
+const encaixe = () => Promise.all([pagina, tv].map(p => p.evaluate(() => getComputedStyle(document.querySelector('#player')).objectFit))).then(String);
+confere((await encaixe()).endsWith('fill'), 'O vídeo 4:3 deixou faixas pretas na TV.');
 confere(m.atraso < 0.15, `O vídeo da TV está ${m.atraso.toFixed(2)} s fora do som.`);
 confere(m.mudo, 'O vídeo da TV não está mudo.');
 confere(!await pintado(), 'Os efeitos continuaram na TV durante a música.');
@@ -104,6 +109,11 @@ await foto(tv, 'tv-zoom'); await foto(pagina, 'mac-zoom');
 confere(await pagina.evaluate(() => loja('readonly', s => s.get('990001'))).then(m => m?.zoom === 133), 'O zoom não ficou guardado.');
 await pagina.getByText('100%, sem zoom').click(); await pagina.click('#dlgFolha [data-fechar]');
 await foto(tv, 'tv-video'); await foto(pagina, 'mac-mesa');
+await pagina.click('#maisPalco'); await pagina.getByText('Vídeos no formato original (').click(); await tv.waitForTimeout(200);
+confere((await encaixe()).endsWith('contain') && await pagina.evaluate(() => ler('esticar') === false), 'O formato original não voltou na TV, ou não ficou guardado.');
+await foto(tv, 'tv-original');
+await pagina.click('#maisPalco'); await pagina.getByText('Esticar os vídeos para').click(); await tv.waitForTimeout(200);
+confere((await encaixe()).endsWith('fill'), 'Esticar de novo não chegou à TV.');
 await pagina.click('#barraBaixo [data-aba=fila]');
 await pagina.click('#listaFila [data-mover="1"][data-para="0"]');
 confere(await pagina.evaluate(() => fila[0].cantor === 'C' && !!atual), 'Não deu para mudar a fila durante a música.');
@@ -148,6 +158,7 @@ await pagina.evaluate(() => { fila.length = 0; fila.push({ m: catalogo.find(m =>
 await pagina.waitForFunction(() => !!atual, null, { timeout: 10000 });
 await pagina.mouse.move(500, 300); await pagina.waitForTimeout(500); await foto(pagina, 'mac-video');
 confere(await pagina.evaluate(() => $('#player').getBoundingClientRect().height === innerHeight), 'O vídeo não ocupou a tela do app.');
+confere(await pagina.evaluate(() => !$('#palco').classList.contains('esticar')), 'O vídeo 16:9 foi esticado sem precisar.');
 await pagina.waitForTimeout(3400);
 confere(await pagina.evaluate(() => getComputedStyle($('.dock')).opacity === '0'), 'Os botões não sumiram de cima do vídeo.');
 await pagina.mouse.move(520, 320);
