@@ -312,7 +312,8 @@
   #pQuem { margin:4px 0 0; color:var(--apagado); }
   #proxInfo { display:inline-block; margin-top:10px; padding:4px 12px; border-radius:999px; background:rgba(246,239,227,.1); font-size:.86rem; }
   .palco-centro { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:0; padding:0 24px; text-align:center; }
-  #player { max-width:100%; max-height:62vh; border-radius:18px; background:#000; }
+  #player { width:100%; max-width:1600px; height:62vh; min-height:0; object-fit:contain; border-radius:18px; } /* estica também os vídeos de baixa resolução */
+  #palco .dock { grid-row:3; }
   #letra { display:flex; flex-direction:column; gap:20px; max-width:1100px; }
   .linha { font-weight:800; line-height:1.04; letter-spacing:-.035em; text-wrap:balance; }
   .linha.atual { font-size:clamp(2.3rem,7.2vw,6rem); color:var(--creme); }
@@ -348,6 +349,16 @@
   .grande .ic { width:30px; height:30px; }
   #mic[aria-pressed=false] { color:var(--apagado); }
   #mic[aria-pressed=true] { background:var(--coral); color:#2a0d06; }
+
+  /* vídeo com a letra na imagem: ocupa a tela toda; título e botões ficam por cima e somem quando ninguém mexe */
+  #palco.so-video .palco-centro { position:absolute; inset:0; z-index:0; padding:0; background:#000; }
+  #palco.so-video #player { width:100%; max-width:none; height:100%; border-radius:0; }
+  #palco.so-video .palco-topo, #palco.so-video .dock { z-index:1; transition:opacity .35s; }
+  #palco.so-video .palco-topo { padding-bottom:50px; background:linear-gradient(rgba(5,18,16,.85), transparent); }
+  #palco.so-video .dock { max-width:none; padding-top:60px; background:linear-gradient(transparent, rgba(5,18,16,.9)); }
+  #palco.so-video .dock > * { width:100%; max-width:860px; margin:0 auto; }
+  body:not(.com-tv) #palco.so-video.parado { cursor:none; }
+  body:not(.com-tv) #palco.so-video.parado :is(.palco-topo, .dock):not(:has(:focus-visible)) { opacity:0; pointer-events:none; }
 
   /* nota no fim */
   #nota { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; background:rgba(11,34,30,.95); }
@@ -2046,8 +2057,20 @@ $('#mic').onclick = async () => {
 
 // ---------- Palco ----------
 let atual = null, loop = 0, pausado = false, timerNota;
+// com a janela do app escondida o navegador pausa os quadros; aí o laço segue por tempo, para a fila e a TV não pararem
+let lacoTempo = 0;
+const pararLaco = () => { cancelAnimationFrame(loop); clearTimeout(lacoTempo); };
+const seguirLaco = fn => { if (document.hidden) lacoTempo = setTimeout(fn, 40); else loop = requestAnimationFrame(fn); };
+document.addEventListener('visibilitychange', () => { if (atual?.quadro) { pararLaco(); atual.quadro(); } });
+// controles por cima do vídeo: aparecem ao mexer e somem depois de 3 s
+let timerParado;
+function acordarPalco() {
+  $('#palco').classList.remove('parado'); clearTimeout(timerParado);
+  timerParado = setTimeout(() => { if (atual && !pausado) $('#palco').classList.add('parado'); }, 3000);
+}
+['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach(ev => document.addEventListener(ev, () => { if (!$('#palco').hidden) acordarPalco(); }));
 function botaoPausa() {
-  const rotulo = pausado ? 'Continuar' : 'Pausar';
+  const rotulo = pausado ? 'Continuar' : 'Pausar'; acordarPalco();
   enviarEstado();
   $('#pausa').innerHTML = ic(pausado ? 'play' : 'pause'); $('#pausa').setAttribute('aria-label', rotulo); $('#pausa').title = rotulo;
 }
@@ -2077,9 +2100,9 @@ async function tocarFila() {
     avisar(`Não achei o arquivo de "${item.m.titulo}" na pasta. Toque em Atualizar lista, em + Música.`, true);
     return fila.length ? tocarFila() : fecharPalco();
   }
-  cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  pararLaco(); atual?.tocador.parar(); atual = null;
   $('#palco').hidden = false; $('#nota').hidden = true; $('#notaGravacao').hidden = true;
-  $('#player').hidden = true;
+  $('#player').hidden = true; $('#palco').classList.remove('so-video');
   $('#pTitulo').textContent = item.m.titulo;
   $('#pQuem').textContent = ehBatalha(item) ? `${item.m.artista}. Batalha, uma linha para cada:` : `${item.m.artista}. No microfone: ${item.cantor2 ? quem(item) : item.cantor || 'você'}`;
   $('#duelo').hidden = !ehBatalha(item); $('#letra').classList.remove('vez-b');
@@ -2095,6 +2118,7 @@ async function tocarFila() {
   const semLetra = !tocador.letra.length; // vídeo com a letra já na imagem
   if (semLetra) tocador.letra = [{ t: 0, texto: '♪' }];
   $('#letra').hidden = semLetra;
+  $('#palco').classList.toggle('so-video', semLetra && !$('#player').hidden); acordarPalco();
   const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
@@ -2102,9 +2126,9 @@ async function tocarFila() {
   $('#ensaioPalco').hidden = true;
   $('#desafioPalco').hidden = !item.desafio; $('#desafioPalco').textContent = item.desafio ? `Desafio: ${item.desafio}` : '';
   aplicarTom(tomAtual());
-  cancelAnimationFrame(loop);
+  pararLaco();
   let luz = 0.15, n = 0, mostrada, spans = [];
-  (function quadro() {
+  atual.quadro = function quadro() {
     const e = atual?.ensaio;
     if (e && tocador.tempo() >= e.ate) { tocador.irPara(Math.max(0, e.de - 1)); e.vezes++; } // volta 1 s antes da linha
     const t = tocador.tempo(), L = tocador.letra;
@@ -2142,8 +2166,9 @@ async function tocarFila() {
       });
     }
     if (t >= tocador.duracao + 0.5) return terminar();
-    loop = requestAnimationFrame(quadro);
-  })();
+    seguirLaco(quadro);
+  };
+  atual.quadro();
 }
 function dicaAfinacao(f, t, tocador) {
   if (!mic) return 'Ligue o microfone para ver a afinação.';
@@ -2163,7 +2188,7 @@ function alternarEnsaio() {
   avisar(`Repetindo: ${L[i].texto || '♪'}`);
 }
 function contar(el, alvo) { // a nota sobe de 0 até o valor
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return el.textContent = alvo;
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return el.textContent = alvo;
   const t0 = performance.now();
   (function passo(t) { const k = Math.min(1, (t - t0) / 1300); el.textContent = Math.round(alvo * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(passo); })(t0);
 }
@@ -2327,7 +2352,7 @@ function pararContagem() {
 $('#notaSeguir').onclick = () => { clearInterval(timerNota); seguirDepoisDaNota(); };
 $('#notaFicar').onclick = pararContagem;
 function terminar() {
-  cancelAnimationFrame(loop);
+  pararLaco();
   const { item, tocador, placar, amostras } = atual; tocador.parar();
   pararGravacao().then(arq => {
     if (!arq) return;
@@ -2451,7 +2476,7 @@ const acoesGravacao = () => ultimaGravacao ? [
 
 function fecharPalco() {
   fecharVotacao(); $('#cumpriu').hidden = true;
-  sessaoPalco++; clearInterval(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  sessaoPalco++; clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = null;
   if (ouvinte) ouvirGravacao(); // para de tocar a gravação
   pararGravacao().then(arq => { if (arq) { ultimaGravacao = arq; folha('Sua gravação', acoesGravacao()); } });
   if (document.fullscreenElement === $('#palco')) document.exitFullscreen();
@@ -2463,7 +2488,7 @@ $('#tomMais').onclick = () => aplicarTom(tomAtual() + 1);
 $('#pausa').onclick = () => { if (!atual) return; atual.tocador.pausar(); pausado = !pausado; botaoPausa(); };
 $('#proxima').onclick = () => { // vai direto para a próxima, sem tela de nota
   if (!fila.length) return;
-  clearInterval(timerNota); cancelAnimationFrame(loop); atual?.tocador.parar(); atual = null;
+  clearInterval(timerNota); pararLaco(); atual?.tocador.parar(); atual = null;
   pararGravacao().then(guardarGravacao);
   tocarFila();
 };
