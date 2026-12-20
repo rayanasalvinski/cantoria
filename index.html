@@ -1596,6 +1596,7 @@ $('#lista').onclick = async e => {
   if (d.cantar) return pedirCantor(m, 'cantar');
   if (d.fila) return pedirCantor(m, 'fila');
   if (d.mais) folha(m.titulo, [
+    { rotulo: 'Ver a letra no Google', icone: 'search', fn: () => open(linkLetra(m), '_blank', 'noopener') },
     { rotulo: m.melodia ? 'Regravar a melodia cantando' : 'Gravar a melodia cantando', icone: 'mic', fn: () => gravarMelodia(m) },
     { rotulo: m.letra?.length ? 'Remarcar a letra' : 'Marcar a letra tocando', icone: 'note', fn: () =>
       garantirAudio(m).then(audio => abrirMarcar(audio, (m.letra || []).map(l => l.texto).join('\n'), async letra => {
@@ -3234,9 +3235,11 @@ function renderControle(status) {
   $('#ctlTroca').hidden = !trocando; $('#ctlTroca span').textContent = trocando ? `Escolha a música que entra no lugar de ${trocando.titulo}.` : '';
   if (livre !== livreCel) { livreCel = livre; renderListaCel(); }
 }
+const linkLetra = m => 'https://www.google.com/search?q=' + encodeURIComponent(`site:letras.mus.br ${m.titulo} ${m.artista || ''}`.trim());
 const linhaCel = m => `<li class="item">
       ${livreCel ? `<button class="mini" data-ctl-agora="${esc(m.codigo)}" title="Cantar agora" aria-label="Cantar ${esc(m.titulo)} agora">${ic('play')}</button>` : ''}
       <span class="textos"><b>${esc(m.titulo)}</b><small>${esc(m.artista)}</small></span>
+      <a class="mini" href="${esc(linkLetra(m))}" target="_blank" rel="noopener" title="Ver a letra no Google" aria-label="Ver a letra de ${esc(m.titulo)} no Google">${ic('search')}</a>
       <button class="mini" data-ctl-fila="${esc(m.codigo)}" title="Pôr na fila" aria-label="Pôr ${esc(m.titulo)} na fila">${ic('plus')}</button></li>`;
 function renderListaCel() { // separada da fila: a fila mudar não mexe na rolagem da lista
   const cats = ['Todas', ...(catalogoCel.some(m => m.vezes) ? [TOP] : []), ...(catalogoCel.some(m => m.nova) ? [NOVAS] : []), ...[...new Set(catalogoCel.map(m => m.categoria))].sort(ordem.compare)];
