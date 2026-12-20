@@ -150,8 +150,8 @@ await pagina.mouse.move(500, 300); await pagina.waitForTimeout(500); await foto(
 confere(await pagina.evaluate(() => $('#player').getBoundingClientRect().height === innerHeight), 'O vídeo não ocupou a tela do app.');
 await pagina.waitForTimeout(3400);
 confere(await pagina.evaluate(() => getComputedStyle($('.dock')).opacity === '0'), 'Os botões não sumiram de cima do vídeo.');
-await pagina.mouse.move(520, 320); await pagina.waitForTimeout(500);
-confere(await pagina.evaluate(() => getComputedStyle($('.dock')).opacity === '1'), 'Os botões não voltaram ao mexer o mouse.');
+await pagina.mouse.move(520, 320);
+await pagina.waitForFunction(() => getComputedStyle($('.dock')).opacity === '1', null, { timeout: 2500 }).catch(() => erros.push('Os botões não voltaram ao mexer o mouse.')); // antes dos 3 s em que somem de novo
 await pagina.click('#sair');
 
 }
@@ -395,7 +395,8 @@ async function testarJanelas() {
   confere(await outra.evaluate(() => { $('#filaAntesSim').onclick(); return !!canalTV && fila.map(f => f.cantor).join(); }) === 'Beto,Intruso', 'A segunda janela não assumiu a fila.');
 }
 
-await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes(), testarImprevistos(), testarJanelas()]);
+await Promise.all([testarLista(), testarTv(), testarPalco(), testarCelular(), testarPedidos(), testarProtecoes()]);
+await Promise.all([testarImprevistos(), testarJanelas()]); // em duas levas: com as oito juntas, o computador do GitHub fica lento e as esperas falham
 await navegador.close();
 if (erros.length) { console.error(erros.join('\n')); process.exit(1); }
 console.log('App abriu e funcionou sem erros.');
