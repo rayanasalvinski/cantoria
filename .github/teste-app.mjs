@@ -171,7 +171,7 @@ await pagina.click('#sair');
 // dupla pelo celular, letra no Google, ranking separado, microfone escolhido
 async function testarDupla() {
   const { app, cel } = await ligarPar(undefined, navegadorMic);
-  await cel.fill('#ctlNome', 'Ana'); await cel.check('#ctlDupla');
+  await cel.fill('#ctlNome', 'Ana'); await cel.click('[data-ctl-modo=dupla]');
   await cel.locator('#ctlLista [data-ctl-fila]').first().click(); await cel.waitForTimeout(300);
   confere(await app.evaluate(() => fila.length) === 0, 'O celular pediu em dupla sem o segundo nome.');
   await cel.fill('#ctlNome2', 'Beto'); await cel.locator('#ctlLista [data-ctl-fila]').first().click();
@@ -179,6 +179,13 @@ async function testarDupla() {
   confere(await app.evaluate(() => fila[0]?.dupla && quem(fila[0]) === 'Ana e Beto'), 'O pedido do celular não virou dupla.');
   await cel.waitForFunction(() => document.querySelector('#ctlFila b')?.textContent === 'Ana e Beto', null, { timeout: 3000 }).catch(() => erros.push('A fila do celular não mostrou a dupla.'));
   await foto(cel, 'celular-dupla');
+  await cel.click('[data-ctl-modo=batalha]'); confere(await cel.locator('#ctlNome2Rotulo').textContent() === 'Contra quem', 'Escolher Batalha no celular não trocou o rótulo.');
+  await cel.locator('#ctlLista [data-ctl-fila]').first().click();
+  await app.waitForFunction(() => fila.length === 2, null, { timeout: 3000 }).catch(() => erros.push('O pedido de batalha não chegou.'));
+  confere(await app.evaluate(() => fila.some(f => ehBatalha(f) && quem(f) === 'Ana × Beto')), 'O pedido do celular não virou batalha.');
+  await foto(cel, 'celular-batalha');
+  await app.evaluate(() => { fila.length = 0; renderFila(); }); await app.waitForTimeout(300); // a fila mudando pode mover a aba Ranking na hora do clique
+  await cel.click('[data-ctl-modo=solo]'); confere(await cel.locator('#ctlDuplaNome').isHidden(), 'Voltar para Sozinho no celular não escondeu o segundo nome.');
   const link = await cel.locator('#ctlLista a.mini').first().getAttribute('href');
   confere(link?.startsWith('https://www.google.com/search?q=site%3Aletras.mus.br%20'), 'O celular não tem o link da letra.');
   confere(await app.evaluate(() => linkLetra({ titulo: 'Evidências', artista: 'Chitãozinho' })) === 'https://www.google.com/search?q=site%3Aletras.mus.br%20Evid%C3%AAncias%20Chit%C3%A3ozinho', 'O link da letra no Mac está errado.');
@@ -217,6 +224,8 @@ async function testarDuelo() {
   for (const [w, h] of [[1920, 1080], [1280, 720]]) {
     await tv.setViewportSize({ width: w, height: h }); await tv.waitForTimeout(400);
     confere(await tv.evaluate(() => { const e = document.querySelector('#espera'); return e.scrollHeight <= e.clientHeight + 1; }), `A tela de espera não coube na TV ${w}×${h}.`);
+    confere(await tv.evaluate(() => { document.body.classList.add('mexeu'); const b = document.querySelector('#tvCheia').getBoundingClientRect();
+      return b.width > 0 && ![...document.querySelectorAll('#espera .item, #espera h2')].some(e => { const r = e.getBoundingClientRect(); return r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; }); }), `O botão Tela cheia cobre a fila ou o placar na TV ${w}×${h}.`);
     await foto(tv, `tv-espera-placar-${h}`);
   }
   await tv.setViewportSize({ width: 1920, height: 1080 });
