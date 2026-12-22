@@ -84,14 +84,14 @@ Sucesso: a mãe faz tudo só com o controle de setas, sem computador e sem ajuda
 - **Número das músicas**: cada aparelho dá o seu número, como o Cantoria já faz com a pasta. O número da TV não bate com o do computador nem com o PDF de catálogo do HD. Se a mãe for usar uma lista impressa, isso muda (Rayana não pediu).
 - **Caminho da cópia convertida** (se o componente web não atualizar): a biblioteca do Supabase vai junto dentro do app e a mudança de tom fica desligada.
 
-## Em aberto (só Rayana responde)
+## Respondido por Rayana (22/12)
 
-- Se a Play Store da box atualiza o "Android System WebView" (decide o caminho; o plano só é escrito depois disso).
-- Se há um microfone USB para testar, e se o HD e o microfone vão ficar ligados juntos na box (portas e energia).
+- **Componente web**: a Play Store da box atualizou o "Android System WebView" para a versão 119.0.6045.193, e o Cantoria publicado abriu na box sem erro. Fica o caminho do site publicado com o service worker. O caminho da cópia convertida não será feito (a box da mãe precisa da mesma atualização, feita na instalação).
+- **Microfone**: a box não tem microfone (só saídas de som). Rayana vai comprar um microfone USB pequeno para a box, que ouve o ambiente de longe (a voz sai pelos microfones da caixa de som). A nota é para brincar: não precisa ser exata. O HD e o microfone dividem as portas USB da box; se faltar porta ou energia, um hub USB com fonte.
 
 ## Ordem de entrega
 
-1. Descobrir se a Play Store da box atualiza o "Android System WebView" (Rayana olha). Decide entre abrir o Cantoria publicado ou levar a cópia convertida.
+1. (Feito) A Play Store atualiza o componente web: abrir o Cantoria publicado.
 2. Modo TV box no Cantoria (setas, Voltar, números) testado no navegador do computador com teclado.
 3. App da TV com HD e microfone, testado no simulador e na box de Rayana.
 4. Instalação na box da mãe, com o HD dela.
