@@ -66,7 +66,45 @@ async function testarModoBox() {
   assert.ok(await pc.evaluate(() => !!$('#atalhoTv').getClientRects().length && !document.body.classList.contains('box')), 'No computador, "Levar para a TV" tem que continuar');
 }
 
-const testes = { testarPastaBox, testarMuitas, testarModoBox };
+async function testarSetas() {
+  const p = await abrir(true);
+  const tecla = async (k, n = 1) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k); await p.waitForTimeout(40); } };
+  const viz = await p.evaluate(() => {
+    const A = { el: 'A', x: 0, y: 50, w: 10, h: 10 }, B = { el: 'B', x: 40, y: 20, w: 10, h: 10 }, o = { x: 0, y: 0, w: 10, h: 10 };
+    return ['ArrowDown', 'ArrowRight', 'ArrowUp'].map(d => vizinho(o, [A, B], d));
+  });
+  assert.deepEqual(viz, ['A', 'B', null], 'vizinho escolheu errado');
+  await p.evaluate(() => { document.activeElement?.blur(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); });
+  await tecla('ArrowDown');
+  assert.ok(await p.evaluate(() => document.activeElement !== document.body), 'A seta não escolheu nenhum botão');
+  assert.ok(await p.evaluate(() => getComputedStyle(document.activeElement).outlineWidth === '4px'), 'Faltou o contorno amarelo');
+  if (fotos) await p.screenshot({ path: `${fotos}/box-setas.png` });
+  // na busca, ←/→ andam no texto
+  await p.evaluate(() => { const q = $('#q'); q.focus(); q.value = 'ab'; q.setSelectionRange(1, 1); });
+  await tecla('ArrowRight');
+  assert.deepEqual(await p.evaluate(() => [document.activeElement.id, $('#q').selectionStart]), ['q', 2], 'A seta saiu da busca em vez de andar no texto');
+  // janela aberta: as setas ficam dentro dela
+  await p.evaluate(() => folha('Teste', [{ rotulo: 'Um', icone: 'note', fn() {} }, { rotulo: 'Dois', icone: 'note', fn() {} }]));
+  await p.waitForTimeout(300);
+  await tecla('ArrowDown', 4);
+  assert.ok(await p.evaluate(() => !!document.activeElement.closest('dialog[open]')), 'A seta saiu da janela aberta');
+  await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  // lista longa cresce ao descer
+  await p.evaluate(() => {
+    for (let i = 0; i < 2800; i++) catalogo.push({ codigo: String(900001 + i), titulo: `Música ${i}`, artista: `Artista ${i}`, categoria: CATS[i % CATS.length], criada: 0, letra: [] });
+    abrirAba('musicas'); $('#corpoMus .item button').focus();
+  });
+  await p.waitForTimeout(300);
+  const antes = await p.locator('#corpoMus .item').count();
+  await tecla('ArrowDown', 40); await p.waitForTimeout(500);
+  assert.ok(await p.locator('#corpoMus .item').count() > antes, 'A lista não cresceu ao descer com a seta');
+  // botão escolhido sumiu: a seta recomeça do primeiro
+  await p.evaluate(() => document.activeElement.remove());
+  await tecla('ArrowDown');
+  assert.ok(await p.evaluate(() => document.activeElement === focaveis(camadaAtiva())[0]), 'Sem botão escolhido, a seta deveria ir para o primeiro');
+}
+
+const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);

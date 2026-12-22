@@ -226,6 +226,7 @@
   dialog::backdrop { background:rgba(5,18,16,.72); }
   dialog[open] { animation:subir .22s ease-out; }
   .box #tvTopo, .box #atalhoTv { display:none; } /* TV box: a box já é a TV */
+  .box :focus { outline:4px solid var(--mostarda); outline-offset:3px; }
   @keyframes subir { from { transform:translateY(28px); opacity:0; } }
   #dlgAjuda { width:100%; height:100%; max-height:none; margin:0; border-radius:0; background:var(--fundo); }
   #dlgAjuda .dentro { max-width:720px; height:100%; margin:0 auto; overflow:auto; padding-top:max(24px, env(safe-area-inset-top)); }
@@ -1991,6 +1992,35 @@ window.boxListou = async json => { // o app da TV chama ao abrir e sempre que o 
   daPasta = []; await carregar(); await renderPastaMusicas();
   avisar('Ligue o HD das músicas.', true); clearTimeout(tAviso); // fica na tela até o HD voltar
 };
+// TV box: o controle só tem setas, então elas levam o foco para o botão mais próximo naquela direção, em qualquer tela
+function vizinho(o, candidatos, dir) { // o e candidatos: {x, y, w, h}; vence o mais perto na direção, com desvio para o lado pesando o dobro
+  const cx = r => r.x + r.w / 2, cy = r => r.y + r.h / 2;
+  const lado = { ArrowDown: r => cy(r) > o.y + o.h, ArrowUp: r => cy(r) < o.y, ArrowRight: r => cx(r) > o.x + o.w, ArrowLeft: r => cx(r) < o.x }[dir];
+  const vertical = dir === 'ArrowDown' || dir === 'ArrowUp';
+  let melhor = null, menor = Infinity;
+  for (const c of candidatos) {
+    if (!lado(c)) continue;
+    const d = vertical ? Math.abs(cy(c) - cy(o)) + 2 * Math.abs(cx(c) - cx(o)) : Math.abs(cx(c) - cx(o)) + 2 * Math.abs(cy(c) - cy(o));
+    if (d < menor) { menor = d; melhor = c.el; }
+  }
+  return melhor;
+}
+console.assert(((o, A, B) => vizinho(o, [A, B], 'ArrowDown') === 'A' && vizinho(o, [A, B], 'ArrowRight') === 'B' && vizinho(o, [A, B], 'ArrowUp') === null)(
+  { x: 0, y: 0, w: 10, h: 10 }, { el: 'A', x: 0, y: 50, w: 10, h: 10 }, { el: 'B', x: 40, y: 20, w: 10, h: 10 }), 'vizinho');
+const camadaAtiva = () => [...document.querySelectorAll('dialog[open]')].at(-1) || (!$('#palco').hidden && $('#palco')) || document.body;
+const focaveis = camada => [...camada.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+  .filter(el => el.getClientRects().length && !el.disabled && !el.closest('[hidden]'));
+if (naBox) document.addEventListener('keydown', e => {
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  const at = document.activeElement, camada = camadaAtiva();
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && at?.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])')) return; // anda no texto
+  e.preventDefault();
+  const lista = focaveis(camada);
+  const r = b => { const q = b.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }; };
+  const alvo = at && at !== document.body && camada.contains(at) && at.getClientRects().length
+    ? vizinho(r(at), lista.filter(el => el !== at).map(el => ({ el, ...r(el) })), e.key) : lista[0];
+  if (alvo) { alvo.focus({ preventScroll: true }); alvo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+});
 function pastaDaBox(caminhos) { // pasta de mentira, igual às do navegador: lerPastaMusicas lê do mesmo jeito
   const raiz = { kind: 'directory', name: 'HD', filhos: new Map() };
   for (const c of caminhos) {
