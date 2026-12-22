@@ -225,6 +225,7 @@
   @media (min-width:640px) { dialog { margin:auto; border-radius:26px; } }
   dialog::backdrop { background:rgba(5,18,16,.72); }
   dialog[open] { animation:subir .22s ease-out; }
+  .box #tvTopo, .box #atalhoTv { display:none; } /* TV box: a box já é a TV */
   @keyframes subir { from { transform:translateY(28px); opacity:0; } }
   #dlgAjuda { width:100%; height:100%; max-height:none; margin:0; border-radius:0; background:var(--fundo); }
   #dlgAjuda .dentro { max-width:720px; height:100%; margin:0 auto; overflow:auto; padding-top:max(24px, env(safe-area-inset-top)); }
@@ -1983,6 +1984,13 @@ async function lerPastaMusicas(pasta) {
 // TV box: o app da TV entrega a lista do HD (caminhos) e serve os arquivos em /__box/, na mesma origem da página
 const urlDaBox = c => '/__box/' + c.split('/').map(encodeURIComponent).join('/');
 const tipoDe = n => /\.(mp4|m4v|mov|webm|mkv)$/i.test(n) ? 'video/mp4' : /\.(mp3|m4a|aac|ogg|wav)$/i.test(n) ? 'audio/mpeg' : '';
+const naBox = !!window.CantoriaBox; // dentro do app da TV box
+window.boxListou = async json => { // o app da TV chama ao abrir e sempre que o HD é ligado ou desligado
+  const r = JSON.parse(json);
+  if (r.ok) return usarPasta(pastaDaBox(r.arquivos));
+  daPasta = []; await carregar(); await renderPastaMusicas();
+  avisar('Ligue o HD das músicas.', true); clearTimeout(tAviso); // fica na tela até o HD voltar
+};
 function pastaDaBox(caminhos) { // pasta de mentira, igual às do navegador: lerPastaMusicas lê do mesmo jeito
   const raiz = { kind: 'directory', name: 'HD', filhos: new Map() };
   for (const c of caminhos) {
@@ -2009,7 +2017,8 @@ async function salvarExtras(m, campos) { // letra marcada e melodia gravada: no 
 }
 async function renderPastaMusicas() {
   const p = await pastaMusicas(), n = daPasta.length;
-  $('#pastaMusicasInfo').innerHTML = !podePasta()
+  $('#pastaMusicasInfo').innerHTML = naBox ? (n ? `${n} música${n === 1 ? '' : 's'} do HD.` : 'Ligue o HD das músicas.')
+    : !podePasta()
     ? 'Para ler as músicas de uma pasta do computador (por exemplo, a do Google Drive no Mac ou um HD externo), abra o Cantoria no Chrome ou no Edge do computador.'
     : p ? `${n} música${n === 1 ? '' : 's'} da pasta "${esc(p.name)}". As subpastas viram os gêneros. <button class="botao" id="atualizarPasta">Atualizar lista</button> <button class="botao" id="desligarPasta">Desligar</button>`
       : 'Escolha a pasta onde estão os vídeos, por exemplo a do Google Drive no Mac ou um HD externo. O app lê as músicas de lá, sem copiar nada. As subpastas viram os gêneros e o nome do arquivo ("Artista - Título") vira a música. <button class="botao forte" id="escolherPasta">Escolher a pasta das músicas</button>';
@@ -2037,6 +2046,7 @@ $('#pastaMusicasInfo').onclick = async e => {
 };
 async function abrirPastaMusicas() { // roda ao abrir o app
   renderPastaMusicas();
+  if (naBox) { document.body.classList.add('box'); return CantoriaBox.listar(); } // a lista chega depois, por boxListou
   const p = await pastaMusicas(); if (!p) return oferecerFila();
   if (await p.queryPermission({ mode: 'read' }) === 'granted') return usarPasta(p);
   folha(`Liberar a pasta de músicas "${p.name}"?`, [ // o navegador pede um toque antes de liberar a pasta de novo

@@ -38,7 +38,35 @@ async function testarMuitas() {
   assert.ok(r.ms < 5000, `10 mil músicas levaram ${Math.round(r.ms)} ms`);
 }
 
-const testes = { testarPastaBox, testarMuitas };
+async function testarModoBox() {
+  const p = await abrir(true);
+  const r = await p.evaluate(async () => {
+    const esperar = () => new Promise(r => setTimeout(r, 400));
+    const visivel = s => !!document.querySelector(s)?.getClientRects().length;
+    const o = { pediu: window.__pediu, box: document.body.classList.contains('box'), atalho: visivel('#atalhoTv'), topo: visivel('#tvTopo') };
+    boxListou('{"ok":true,"volume":"ESD-USB","arquivos":["MPB/Céu - Lenda.mp4"]}'); await esperar();
+    const m = catalogo.find(m => m.titulo === 'Lenda'); o.lenda = !!m; o.codigo = m?.codigo;
+    boxListou('{"ok":false}'); await esperar();
+    o.semHd = catalogo.filter(m => m.pasta).length; o.aviso = $('#aviso').textContent;
+    await new Promise(r => setTimeout(r, 3200)); o.avisoFica = $('#aviso').classList.contains('ver');
+    boxListou('{"ok":true,"volume":"ESD-USB","arquivos":["MPB/Céu - Lenda.mp4"]}'); await esperar();
+    o.voltou = catalogo.filter(m => m.titulo === 'Lenda').map(m => m.codigo);
+    return o;
+  });
+  assert.ok(r.pediu >= 1, 'O Cantoria não pediu a lista do HD ao app');
+  assert.ok(r.box, 'Faltou a marca do modo TV box');
+  assert.equal(r.atalho, false, '"Levar para a TV" não deveria aparecer na TV box');
+  assert.equal(r.topo, false, 'O botão da TV do topo não deveria aparecer na TV box');
+  assert.ok(r.lenda, 'A música do HD não entrou no catálogo');
+  assert.equal(r.semHd, 0, 'Sem HD, as músicas dele deveriam sumir');
+  assert.equal(r.aviso, 'Ligue o HD das músicas.');
+  assert.ok(r.avisoFica, 'O aviso do HD sumiu sozinho');
+  assert.deepEqual(r.voltou, [r.codigo], 'Ao religar o HD, a música deveria voltar uma vez só e com o mesmo número');
+  const pc = await abrir(false);
+  assert.ok(await pc.evaluate(() => !!$('#atalhoTv').getClientRects().length && !document.body.classList.contains('box')), 'No computador, "Levar para a TV" tem que continuar');
+}
+
+const testes = { testarPastaBox, testarMuitas, testarModoBox };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);
