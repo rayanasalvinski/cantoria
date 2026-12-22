@@ -19,3 +19,4 @@ jobs:
           sleep 1
           node .github/teste-app.mjs http://127.0.0.1:8000/
           node .github/teste-pasta.mjs http://127.0.0.1:8000/
+          node .github/teste-box.mjs http://127.0.0.1:8000/

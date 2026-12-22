@@ -1980,6 +1980,22 @@ async function lerPastaMusicas(pasta) {
   gravar('codigosPasta', codigosPasta);
   return ms;
 }
+// TV box: o app da TV entrega a lista do HD (caminhos) e serve os arquivos em /__box/, na mesma origem da página
+const urlDaBox = c => '/__box/' + c.split('/').map(encodeURIComponent).join('/');
+const tipoDe = n => /\.(mp4|m4v|mov|webm|mkv)$/i.test(n) ? 'video/mp4' : /\.(mp3|m4a|aac|ogg|wav)$/i.test(n) ? 'audio/mpeg' : '';
+function pastaDaBox(caminhos) { // pasta de mentira, igual às do navegador: lerPastaMusicas lê do mesmo jeito
+  const raiz = { kind: 'directory', name: 'HD', filhos: new Map() };
+  for (const c of caminhos) {
+    const partes = c.split('/'); let d = raiz;
+    partes.slice(0, -1).forEach(n => { if (!d.filhos.has(n)) d.filhos.set(n, { kind: 'directory', name: n, filhos: new Map() }); d = d.filhos.get(n); });
+    const name = partes.at(-1);
+    d.filhos.set(name, { kind: 'file', name, getFile: async () => /\.lrc$/i.test(name)
+      ? new File([await (await fetch(urlDaBox(c))).text()], name) // a letra é pequena: lê inteira
+      : { name, type: tipoDe(name), url: urlDaBox(c), size: 0 } }); // o vídeo não: o palco toca pelo endereço
+  }
+  const comValues = d => Object.assign(d, { async *values() { for (const f of d.filhos.values()) yield f.kind === 'directory' ? comValues(f) : f; } });
+  return comValues(raiz);
+}
 const garantirAudio = async m => { if (m.pasta) m.audio = await m.arquivo.getFile(); return m.audio; }; // lê o vídeo da pasta só na hora de usar
 const pastaNoLugar = async () => { try { for await (const _ of (await pastaMusicas()).values()) return true; } catch {} return false; }; // false: HD ou Drive desconectado
 async function salvarExtras(m, campos) { // letra marcada e melodia gravada: no banco do app, ou ligadas ao caminho do arquivo da pasta
@@ -2235,7 +2251,7 @@ function tocadorArquivo(m, saida) {
   const a = $('#player');
   if (!fonteVideo) { fonteVideo = audioCtx().createMediaElementSource(a); fonteVideo.connect(saida); }
   audioCtx(); // pausar uma demonstração suspende todo o som do app: aqui ele volta
-  a.src = URL.createObjectURL(m.audio); tocarPlayer(); a.hidden = !m.audio.type.startsWith('video');
+  a.src = m.audio.url ?? URL.createObjectURL(m.audio); tocarPlayer(); a.hidden = !m.audio.type.startsWith('video');
   return { letra: m.letra, melodia: m.melodia, get duracao() { return a.duration || 1; }, tempo: () => a.ended ? Infinity : a.currentTime,
            pausar: () => a.paused ? a.play() : a.pause(), irPara: s => { const acabou = a.ended; a.currentTime = Math.max(0, s); if (acabou) tocarPlayer(); }, // no fim do arquivo o navegador pausa sozinho
            parar: () => { a.pause(); a.hidden = true; URL.revokeObjectURL(a.src); } };

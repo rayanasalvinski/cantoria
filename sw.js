@@ -8,6 +8,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
+  if (e.request.url.includes('/__box/')) return; // vídeo do HD da TV box: o app serve direto, sem guardar cópia
   e.respondWith(
     fetch(e.request)
       .then(resp => {
