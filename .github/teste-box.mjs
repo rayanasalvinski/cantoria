@@ -156,7 +156,19 @@ async function testarTeclado() { // na TV o teclado da tela prende as setas: cam
   assert.ok(await p.evaluate(() => $('#q').readOnly), 'OK depois do número deveria cantar, não abrir o teclado');
 }
 
-const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado };
+async function testarHdSaiNoMeio() { // HD ligado e logo tirado: a leitura grande não pode trazer a lista de volta depois do aviso
+  const p = await abrir(true);
+  const r = await p.evaluate(async () => {
+    const cs = Array.from({ length: 10000 }, (_, i) => `Gênero ${i % 12}/Artista ${i} - Música ${i}.mp4`);
+    const a = boxListou(JSON.stringify({ ok: true, volume: 'HD', arquivos: cs }));
+    const b = boxListou(JSON.stringify({ ok: false }));
+    await Promise.all([a, b]);
+    return catalogo.filter(m => m.pasta).length;
+  });
+  assert.equal(r, 0, `Com o HD tirado ficaram ${r} músicas do HD na lista`);
+}
+
+const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado, testarHdSaiNoMeio };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);

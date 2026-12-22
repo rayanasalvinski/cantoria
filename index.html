@@ -1986,12 +1986,13 @@ async function lerPastaMusicas(pasta) {
 const urlDaBox = c => '/__box/' + c.split('/').map(encodeURIComponent).join('/');
 const tipoDe = n => /\.(mp4|m4v|mov|webm|mkv)$/i.test(n) ? 'video/mp4' : /\.(mp3|m4a|aac|ogg|wav)$/i.test(n) ? 'audio/mpeg' : '';
 const naBox = !!window.CantoriaBox; // dentro do app da TV box
-window.boxListou = async json => { // o app da TV chama ao abrir e sempre que o HD é ligado ou desligado
+let filaHd = Promise.resolve(); // uma lista do HD de cada vez, na ordem em que chegam
+window.boxListou = json => filaHd = filaHd.then(async () => { // o app da TV chama ao abrir e sempre que o HD é ligado ou desligado
   const r = JSON.parse(json);
   if (r.ok) return usarPasta(pastaDaBox(r.arquivos));
   daPasta = []; await carregar(); await renderPastaMusicas();
   avisar('Ligue o HD das músicas.', true); clearTimeout(tAviso); // fica na tela até o HD voltar
-};
+}).catch(e => console.error('HD:', e));
 // TV box: o controle só tem setas, então elas levam o foco para o botão mais próximo naquela direção, em qualquer tela
 function vizinho(o, candidatos, dir) { // o e candidatos: {x, y, w, h}; vence o mais perto na direção, com desvio para o lado pesando o dobro
   const cx = r => r.x + r.w / 2, cy = r => r.y + r.h / 2;
