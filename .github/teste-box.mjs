@@ -104,7 +104,39 @@ async function testarSetas() {
   assert.ok(await p.evaluate(() => document.activeElement === focaveis(camadaAtiva())[0]), 'Sem botão escolhido, a seta deveria ir para o primeiro');
 }
 
-const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas };
+async function testarVoltar() {
+  const p = await abrir(true);
+  const r = await p.evaluate(async () => {
+    const esperar = () => new Promise(r => setTimeout(r, 300)), o = {};
+    $('#convite').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    folha('Teste', [{ rotulo: 'Um', icone: 'note', fn() {} }]); await esperar();
+    o.janela = boxVoltar(); o.janelaFechou = !document.querySelector('dialog[open]');
+    abrirAba('musicas'); await esperar();
+    o.aba = boxVoltar(); await esperar(); o.inicio = !$('#catalogo').hidden && $('[data-ir="inicio"]').classList.contains('ativo');
+    o.sair = boxVoltar();
+    $('#palco').hidden = false; window.confirm = () => false;
+    o.palcoNao = boxVoltar(); o.palcoAberto = !$('#palco').hidden;
+    window.confirm = () => true;
+    o.palcoSim = boxVoltar(); o.palcoFechou = $('#palco').hidden;
+    return o;
+  });
+  assert.deepEqual(r, { janela: true, janelaFechou: true, aba: true, inicio: true, sair: false, palcoNao: true, palcoAberto: true, palcoSim: true, palcoFechou: true });
+}
+
+async function testarNumeros() {
+  const p = await abrir(true);
+  await p.evaluate(() => { $('#convite').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('[data-ir="inicio"]').focus(); });
+  for (const k of '10001') await p.keyboard.press(k);
+  assert.equal(await p.evaluate(() => $('#q').value), '10001', 'Os números do controle deveriam ir para a busca');
+  await p.evaluate(() => { $('#q').value = ''; $('#q').focus(); });
+  await p.keyboard.press('7');
+  assert.equal(await p.evaluate(() => $('#q').value), '7', 'Número digitado na busca saiu duplicado');
+  await p.evaluate(() => { $('#q').value = ''; abrirAba('musicas'); document.querySelector('#musicas button').focus(); });
+  await p.keyboard.press('5');
+  assert.deepEqual(await p.evaluate(() => [$('#q').value, !$('#catalogo').hidden]), ['5', true], 'Número em outra aba deveria abrir a busca do Início');
+}
+
+const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);

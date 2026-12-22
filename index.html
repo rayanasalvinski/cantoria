@@ -2021,6 +2021,19 @@ if (naBox) document.addEventListener('keydown', e => {
     ? vizinho(r(at), lista.filter(el => el !== at).map(el => ({ el, ...r(el) })), e.key) : lista[0];
   if (alvo) { alvo.focus({ preventScroll: true }); alvo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+window.boxVoltar = () => { // o app da TV chama a cada Voltar do controle; false = pode sair do app
+  const janela = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (janela) { janela.close(); return true; }
+  if (!$('#palco').hidden) { if (confirm('Sair da música?')) fecharPalco(); return true; }
+  if (!$('#convite').hidden) { $('#convite').hidden = true; return true; }
+  if ($('#catalogo').hidden || !$('[data-ir="inicio"]').classList.contains('ativo')) { $('[data-ir="inicio"]').click(); return true; }
+  return false;
+};
+if (naBox) document.addEventListener('keydown', e => { // números do controle: vão para a busca, que já aceita o número da música
+  if (!/^[0-9]$/.test(e.key) || e.target.matches('input, textarea, select')) return;
+  e.preventDefault(); if ($('#catalogo').hidden) $('[data-ir="inicio"]').click();
+  const q = $('#q'); q.focus(); q.value += e.key; q.dispatchEvent(new Event('input', { bubbles: true }));
+});
 function pastaDaBox(caminhos) { // pasta de mentira, igual às do navegador: lerPastaMusicas lê do mesmo jeito
   const raiz = { kind: 'directory', name: 'HD', filhos: new Map() };
   for (const c of caminhos) {
