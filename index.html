@@ -2013,7 +2013,7 @@ const focaveis = camada => [...camada.querySelectorAll('button, a[href], input, 
 if (naBox) document.addEventListener('keydown', e => {
   if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   const at = document.activeElement, camada = camadaAtiva();
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && at?.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])')) return; // anda no texto
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && ehTexto(at) && !at.readOnly) return; // com o teclado aberto, anda no texto
   e.preventDefault();
   const lista = focaveis(camada);
   const r = b => { const q = b.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }; };
@@ -2030,10 +2030,21 @@ window.boxVoltar = () => { // o app da TV chama a cada Voltar do controle; false
   return false;
 };
 if (naBox) document.addEventListener('keydown', e => { // números do controle: vão para a busca, que já aceita o número da música
-  if (!/^[0-9]$/.test(e.key) || e.target.matches('input, textarea, select')) return;
+  if (!/^[0-9]$/.test(e.key) || (e.target.matches('input, textarea, select') && !e.target.readOnly)) return;
   e.preventDefault(); if ($('#catalogo').hidden) $('[data-ir="inicio"]').click();
   const q = $('#q'); q.focus(); q.value += e.key; q.dispatchEvent(new Event('input', { bubbles: true }));
 });
+// TV box: o teclado da tela prende as setas, então campo de texto só abre o teclado quando a pessoa aperta OK nele
+const ehTexto = el => el?.matches?.('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit])');
+if (naBox) {
+  document.addEventListener('focusin', e => { if (ehTexto(e.target) && !e.target.dataset.teclado) e.target.readOnly = true; });
+  document.addEventListener('focusout', e => { if (ehTexto(e.target) && e.target.dataset.teclado) { delete e.target.dataset.teclado; e.target.readOnly = false; } });
+  document.addEventListener('keydown', e => {
+    const c = e.target; if (e.key !== 'Enter' || !ehTexto(c) || !c.readOnly || c.dataset.teclado) return;
+    if (c.id === 'q' && /^\d+$/.test(c.value)) return; // número da música + OK: canta (a busca cuida)
+    e.preventDefault(); c.blur(); c.dataset.teclado = '1'; c.readOnly = false; c.focus(); // focar de novo abre o teclado
+  });
+}
 function pastaDaBox(caminhos) { // pasta de mentira, igual às do navegador: lerPastaMusicas lê do mesmo jeito
   const raiz = { kind: 'directory', name: 'HD', filhos: new Map() };
   for (const c of caminhos) {

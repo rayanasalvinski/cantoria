@@ -79,8 +79,10 @@ async function testarSetas() {
   assert.ok(await p.evaluate(() => document.activeElement !== document.body), 'A seta não escolheu nenhum botão');
   assert.ok(await p.evaluate(() => getComputedStyle(document.activeElement).outlineWidth === '4px'), 'Faltou o contorno amarelo');
   if (fotos) await p.screenshot({ path: `${fotos}/box-setas.png` });
-  // na busca, ←/→ andam no texto
-  await p.evaluate(() => { const q = $('#q'); q.focus(); q.value = 'ab'; q.setSelectionRange(1, 1); });
+  // na busca com o teclado aberto (OK), ←/→ andam no texto
+  await p.evaluate(() => { const q = $('#q'); q.focus(); q.value = 'ab'; });
+  await tecla('Enter');
+  await p.evaluate(() => $('#q').setSelectionRange(1, 1));
   await tecla('ArrowRight');
   assert.deepEqual(await p.evaluate(() => [document.activeElement.id, $('#q').selectionStart]), ['q', 2], 'A seta saiu da busca em vez de andar no texto');
   // janela aberta: as setas ficam dentro dela
@@ -136,7 +138,25 @@ async function testarNumeros() {
   assert.deepEqual(await p.evaluate(() => [$('#q').value, !$('#catalogo').hidden]), ['5', true], 'Número em outra aba deveria abrir a busca do Início');
 }
 
-const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros };
+async function testarTeclado() { // na TV o teclado da tela prende as setas: campo de texto só abre o teclado com OK
+  const p = await abrir(true);
+  await p.evaluate(() => { $('#convite').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelector('[data-cat="Todas"], .chip').focus(); });
+  await p.keyboard.press('ArrowUp'); await p.waitForTimeout(100);
+  assert.deepEqual(await p.evaluate(() => [document.activeElement.id, $('#q').readOnly]), ['q', true], 'A seta chegou na busca já abrindo o teclado');
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(100);
+  assert.notEqual(await p.evaluate(() => document.activeElement.id), 'q', 'A seta para baixo não saiu da busca');
+  await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  assert.deepEqual(await p.evaluate(() => [document.activeElement.id, $('#q').readOnly]), ['q', false], 'OK na busca deveria abrir o teclado');
+  await p.keyboard.type('lenda');
+  assert.equal(await p.evaluate(() => $('#q').value), 'lenda');
+  await p.evaluate(() => { $('#q').value = ''; $('[data-ir="inicio"]').focus(); });
+  for (const k of '10001') await p.keyboard.press(k);
+  assert.deepEqual(await p.evaluate(() => [$('#q').value, $('#q').readOnly]), ['10001', true], 'Número do controle deveria ir para a busca sem abrir o teclado');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  assert.ok(await p.evaluate(() => $('#q').readOnly), 'OK depois do número deveria cantar, não abrir o teclado');
+}
+
+const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);
