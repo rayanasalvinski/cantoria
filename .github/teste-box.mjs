@@ -187,7 +187,40 @@ async function testarTomSoQuandoMuda() { // na TV box o mudador de tom, sozinho,
   assert.equal(r.volta, direto, `De volta ao tom normal o som vai para: ${r.volta}`);
 }
 
-const testes = { testarTomSoQuandoMuda, testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado, testarHdSaiNoMeio };
+async function testarVideoNativo() { // na TV box o app toca o vídeo do HD (a página por cima travava o vídeo); o Cantoria só manda os comandos
+  const p = await (await navegador.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  p.on('pageerror', e => erros.push(`Erro na página: ${e.message}`));
+  await p.addInitScript(() => {
+    const c = window.__chamadas = []; window.__t = 0;
+    window.CantoriaBox = { listar() {}, videoTocar: u => c.push('tocar ' + u), videoPausar: () => c.push('pausar'), videoContinuar: () => c.push('continuar'),
+      videoIr: s => c.push('ir ' + s), videoParar: () => c.push('parar'), videoTempo: () => window.__t, videoDuracao: () => 100, videoVolume: v => c.push('volume ' + v) };
+  });
+  await p.goto(url, { waitUntil: 'load' }); await p.waitForTimeout(1500);
+  const r = await p.evaluate(async () => {
+    const esperar = (ms = 400) => new Promise(r => setTimeout(r, ms));
+    boxListou('{"ok":true,"volume":"ESD-USB","arquivos":["MPB/Céu - Lenda.mp4"]}'); await esperar();
+    cantarJa({ m: catalogo.find(m => m.titulo === 'Lenda'), cantor: 'Ana' });
+    for (let i = 0; i < 40 && !__chamadas.some(c => c.startsWith('tocar')); i++) await esperar(200); // passa a contagem antes da música
+    await esperar(300);
+    const o = { inicio: [...__chamadas], player: $('#player').getAttribute('src'), transparente: document.body.classList.contains('video-box'),
+      tom: !!document.querySelector('#palco .tom')?.getClientRects().length };
+    __t = 12.5; await esperar(200); o.tempo = atual?.tocador.tempo(); o.duracao = atual?.tocador.duracao;
+    $('#pausa').click(); $('#pausa').click(); o.pausa = __chamadas.slice(-2);
+    __t = 100; boxVideo('fim'); await esperar(1500);
+    o.fim = { atual: !!atual, parou: __chamadas.includes('parar'), transparente: document.body.classList.contains('video-box') };
+    return o;
+  });
+  assert.deepEqual(r.inicio.filter(c => c.startsWith('tocar')), ['tocar /__box/MPB/C%C3%A9u%20-%20Lenda.mp4'], `O app deveria receber o vídeo para tocar: ${r.inicio}`);
+  assert.ok(!r.player, 'Na TV box o vídeo não deveria tocar também na página');
+  assert.ok(r.transparente, 'Durante a música a página deveria ficar transparente para o vídeo do app aparecer');
+  assert.equal(r.tom, false, 'Na TV box o tom não muda: os botões de tom não deveriam aparecer');
+  assert.equal(r.tempo, 12.5, 'O tempo da música deveria vir do app');
+  assert.equal(r.duracao, 100);
+  assert.deepEqual(r.pausa, ['pausar', 'continuar']);
+  assert.ok(!r.fim.atual && r.fim.parou && !r.fim.transparente, `No fim do vídeo a música deveria acabar: ${JSON.stringify(r.fim)}`);
+}
+
+const testes = { testarVideoNativo, testarTomSoQuandoMuda, testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado, testarHdSaiNoMeio };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);

@@ -324,6 +324,8 @@
 
   /* palco */
   #palco { position:fixed; inset:0; z-index:5; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; background:var(--fundo); --luz:.15; }
+  html:has(body.video-box), body.video-box, body.video-box #palco { background:transparent !important; } /* TV box: o vídeo do app fica atrás da página */
+  body.video-box #palco::before, body.box #palco .tom { display:none !important; }
   #palco::before { content:""; position:absolute; left:50%; top:46%; width:min(135vmin,1300px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle, rgba(242,179,61,.5) 0%, rgba(242,179,61,.14) 34%, rgba(242,179,61,0) 64%); opacity:calc(.3 + var(--luz) * .7); transform:translate(-50%,-50%) scale(calc(.72 + var(--luz) * .5)); pointer-events:none; }
   .palco-topo, .palco-centro, .dock { position:relative; }
   .palco-topo { display:flex; align-items:flex-start; gap:12px; padding:18px 20px; padding-top:max(18px, env(safe-area-inset-top)); }
@@ -2318,7 +2320,17 @@ const tocarPlayer = () => $('#player').play().catch(e => { // arquivo com defeit
   if (e.name !== 'NotAllowedError' || !atual) return;
   pausado = true; botaoPausa(); avisar('O navegador segurou o vídeo. Toque em Continuar no palco.', true);
 });
+window.boxVideo = () => {}; // o app da TV avisa aqui quando o vídeo dele termina ('fim') ou falha ('erro')
+function tocadorBox(m) { // TV box: o app toca o vídeo atrás da página (tocado dentro dela, o vídeo travava); o tom não muda
+  const B = CantoriaBox; let parado = false, acabou = false;
+  B.videoVolume(volMusica); B.videoTocar(m.audio.url); document.body.classList.add('video-box');
+  window.boxVideo = tipo => { if (tipo === 'fim') acabou = true; else if (tipo === 'erro') $('#player').onerror?.(); };
+  return { letra: m.letra, melodia: m.melodia, get duracao() { return B.videoDuracao() || 1; }, tempo: () => acabou ? Infinity : B.videoTempo(),
+           pausar: () => (parado = !parado) ? B.videoPausar() : B.videoContinuar(), irPara: s => { acabou = false; B.videoIr(s); },
+           parar: () => { B.videoParar(); document.body.classList.remove('video-box'); window.boxVideo = () => {}; } };
+}
 function tocadorArquivo(m, saida) {
+  if (naBox && window.CantoriaBox.videoTocar && m.audio.url?.startsWith('/__box/')) return tocadorBox(m);
   const a = $('#player');
   if (!fonteVideo) { fonteVideo = audioCtx().createMediaElementSource(a); fonteVideo.connect(saida); }
   audioCtx(); // pausar uma demonstração suspende todo o som do app: aqui ele volta
@@ -2515,7 +2527,7 @@ async function tocarFila() {
   if (semLetra) tocador.letra = ehBatalha(item) ? Array.from({ length: 60 }, (_, j) => ({ t: j * VEZ_DUELO, texto: '♪' })) : [{ t: 0, texto: '♪' }]; // duelo: a vez troca por tempo (60 trechos cobrem 30 minutos)
   $('#tinta').hidden = $('#vezDuelo').hidden = !(semLetra && ehBatalha(item));
   $('#letra').hidden = semLetra;
-  $('#palco').classList.toggle('so-video', semLetra && !$('#player').hidden); acordarPalco(); aplicarZoom(item.m.zoom);
+  $('#palco').classList.toggle('so-video', semLetra && (!$('#player').hidden || document.body.classList.contains('video-box'))); acordarPalco(); aplicarZoom(item.m.zoom);
   const placar = tocador.letra.map(() => ({ quadros: 0, voz: 0, tons: 0, acerto: 0 }));
   let k = 0; const dono = tocador.letra.map(l => l.texto ? k++ % 2 : -1); // batalha: linhas com texto alternam entre as duas pessoas
   const amostras = item.gravar ? [] : null; // gravando a melodia de referência
@@ -2940,7 +2952,7 @@ $('#maisPalco').onclick = () => folha('Opções', [
   } },
   { rotulo: `Volume da música: ${Math.round(volMusica * 100)}%`, icone: 'minus', fn: () => folha('Volume da música', [100, 80, 60, 40, 20].map(v => ({
     rotulo: `${v}%${Math.round(volMusica * 100) === v ? ' (agora)' : ''}`, icone: 'note', fn: () => {
-      volMusica = v / 100; gravar('volMusica', volMusica); if (entradaMusica) entradaMusica.gain.value = volMusica; avisar(`Música em ${v}%`); } }))) },
+      volMusica = v / 100; gravar('volMusica', volMusica); if (entradaMusica) entradaMusica.gain.value = volMusica; if (naBox) CantoriaBox.videoVolume?.(volMusica); avisar(`Música em ${v}%`); } }))) },
   { rotulo: ['Letra maior', 'Letra enorme', 'Letra no tamanho normal'][tamLetra], icone: 'plus', fn: () => { tamLetra = (tamLetra + 1) % 3; gravar('tamLetra', tamLetra); aplicarVisual(); } },
   { rotulo: contraste ? 'Desligar alto contraste' : 'Alto contraste', icone: 'note', fn: () => { contraste = !contraste; gravar('contraste', contraste); aplicarVisual(); } },
   { rotulo: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', icone: 'expand', fn: telaCheia },
