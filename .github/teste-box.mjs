@@ -168,7 +168,26 @@ async function testarHdSaiNoMeio() { // HD ligado e logo tirado: a leitura grand
   assert.equal(r, 0, `Com o HD tirado ficaram ${r} músicas do HD na lista`);
 }
 
-const testes = { testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado, testarHdSaiNoMeio };
+async function testarTomSoQuandoMuda() { // na TV box o mudador de tom, sozinho, deixava o vídeo travando: no tom normal o som não passa por ele
+  const p = await abrir(true);
+  const r = await p.evaluate(async () => {
+    const saidas = new Map(), c0 = AudioNode.prototype.connect, d0 = AudioNode.prototype.disconnect;
+    AudioNode.prototype.connect = function (n, ...x) { if (!saidas.has(this)) saidas.set(this, new Set()); saidas.get(this).add(n); return c0.call(this, n, ...x); };
+    AudioNode.prototype.disconnect = function (...x) { if (!x.length) saidas.delete(this); else saidas.get(this)?.delete(x[0]); return d0.apply(this, x); };
+    const entrada = await cadeia(), vai = no => [...(saidas.get(no) || [])].map(n => n.constructor.name).sort().join(',');
+    atual = { item: { m: { codigo: 'teste-tom' } } };
+    aplicarTom(0); const normal = vai(entrada); aplicarTom(2); const mudado = [vai(entrada), vai(tomNode)]; aplicarTom(0); const volta = vai(entrada);
+    atual = null; delete tons['teste-tom'];
+    return { temMudador: !!tomNode, normal, mudado, volta };
+  });
+  const direto = 'AudioDestinationNode,MediaStreamAudioDestinationNode';
+  assert.ok(r.temMudador, 'O navegador de teste não criou o mudador de tom');
+  assert.equal(r.normal, direto, `No tom normal o som vai para: ${r.normal}`);
+  assert.deepEqual(r.mudado, ['AudioWorkletNode', direto], `Com o tom mudado o som vai para: ${r.mudado}`);
+  assert.equal(r.volta, direto, `De volta ao tom normal o som vai para: ${r.volta}`);
+}
+
+const testes = { testarTomSoQuandoMuda, testarPastaBox, testarMuitas, testarModoBox, testarSetas, testarVoltar, testarNumeros, testarTeclado, testarHdSaiNoMeio };
 for (const [nome, t] of Object.entries(testes)) { await t(); console.log('ok', nome); }
 await navegador.close();
 assert.deepEqual(erros, []);

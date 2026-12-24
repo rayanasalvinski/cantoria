@@ -2242,16 +2242,16 @@ const WORKLET = `class Tom extends AudioWorkletProcessor {
   }
 }
 registerProcessor('tom', Tom);`;
-let cadeiaP, tomNode, fonteVideo, saidaGravacao, entradaMusica, volMusica = ler('volMusica', 1);
+let tomPassa = false, cadeiaP, tomNode, fonteVideo, saidaGravacao, entradaMusica, volMusica = ler('volMusica', 1);
 const cadeia = () => cadeiaP ??= (async () => { // tudo o que toca passa por aqui -> mudança de tom -> caixa de som
   const c = audioCtx(), entrada = c.createGain();
   entradaMusica = entrada; entrada.gain.value = volMusica; // volume só da música (a voz no eco não muda)
   try {
     await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     tomNode = new AudioWorkletNode(c, 'tom', { outputChannelCount: [2] });
-    entrada.connect(tomNode).connect(c.destination);
-  } catch (e) { console.warn('Mudança de tom indisponível neste navegador.', e); entrada.connect(c.destination); }
-  saidaGravacao = c.createMediaStreamDestination(); (tomNode ?? entrada).connect(saidaGravacao);
+  } catch (e) { console.warn('Mudança de tom indisponível neste navegador.', e); }
+  saidaGravacao = c.createMediaStreamDestination();
+  entrada.connect(c.destination); entrada.connect(saidaGravacao); // tom normal: direto (aplicarTom põe o mudador no caminho)
   return entrada;
 })();
 const tons = ler('tons', {});
@@ -2261,6 +2261,12 @@ function aplicarTom(n) {
   if (n && !tomNode) return avisar('Este navegador não permite mudar o tom.', true);
   tons[atual.item.m.codigo] = n; gravar('tons', tons);
   tomNode?.parameters.get('semitons').setValueAtTime(n, ctx.currentTime);
+  if (tomNode && entradaMusica && !!n !== tomPassa) { // só passa pelo mudador com o tom mudado: na TV box ele, sozinho, deixava o vídeo travando
+    tomPassa = !!n; const fim = tomPassa ? tomNode : entradaMusica;
+    entradaMusica.disconnect(); tomNode.disconnect();
+    if (tomPassa) entradaMusica.connect(tomNode);
+    fim.connect(ctx.destination); fim.connect(saidaGravacao);
+  }
   $('#tomVal').textContent = n > 0 ? '+' + n : n;
   enviarEstado();
 }
