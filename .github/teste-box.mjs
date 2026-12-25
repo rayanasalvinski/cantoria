@@ -203,7 +203,10 @@ async function testarVideoNativo() { // na TV box o app toca o vídeo do HD (a p
     for (let i = 0; i < 40 && !__chamadas.some(c => c.startsWith('tocar')); i++) await esperar(200); // passa a contagem antes da música
     await esperar(300);
     const o = { inicio: [...__chamadas], player: $('#player').getAttribute('src'), transparente: document.body.classList.contains('video-box'),
-      tom: !!document.querySelector('#palco .tom')?.getClientRects().length };
+      tom: !!document.querySelector('#palco .tom')?.getClientRects().length,
+      cobre: [[640, 360], [300, 200], [1000, 500], [640, 30], [100, 690]].flatMap(([x, y]) => document.elementsFromPoint(x, y)) // nada opaco na frente do vídeo do app, fora os botões do palco
+        .filter(e => !e.closest('#palco') || e.id === 'palco' || e.classList.contains('palco-centro'))
+        .filter(e => !/^rgba\(.*, 0\)$|^transparent$/.test(getComputedStyle(e).backgroundColor)).map(e => e.id || e.className || e.tagName) };
     __t = 12.5; await esperar(200); o.tempo = atual?.tocador.tempo(); o.duracao = atual?.tocador.duracao;
     $('#pausa').click(); $('#pausa').click(); o.pausa = __chamadas.slice(-2);
     __t = 100; boxVideo('fim'); await esperar(1500);
@@ -213,6 +216,7 @@ async function testarVideoNativo() { // na TV box o app toca o vídeo do HD (a p
   assert.deepEqual(r.inicio.filter(c => c.startsWith('tocar')), ['tocar /__box/MPB/C%C3%A9u%20-%20Lenda.mp4'], `O app deveria receber o vídeo para tocar: ${r.inicio}`);
   assert.ok(!r.player, 'Na TV box o vídeo não deveria tocar também na página');
   assert.ok(r.transparente, 'Durante a música a página deveria ficar transparente para o vídeo do app aparecer');
+  assert.deepEqual([...new Set(r.cobre)], [], 'Nada da página deveria tapar o vídeo do app (a letra vem no vídeo)');
   assert.equal(r.tom, false, 'Na TV box o tom não muda: os botões de tom não deveriam aparecer');
   assert.equal(r.tempo, 12.5, 'O tempo da música deveria vir do app');
   assert.equal(r.duracao, 100);

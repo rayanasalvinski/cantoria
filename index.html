@@ -324,8 +324,9 @@
 
   /* palco */
   #palco { position:fixed; inset:0; z-index:5; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; background:var(--fundo); --luz:.15; }
-  html:has(body.video-box), body.video-box, body.video-box #palco { background:transparent !important; } /* TV box: o vídeo do app fica atrás da página */
+  html:has(body.video-box), body.video-box, body.video-box #palco, body.video-box #palco .palco-centro { background:transparent !important; } /* TV box: o vídeo do app fica atrás da página */
   body.video-box #palco::before, body.box #palco .tom { display:none !important; }
+  body.video-box > :is(header, main, nav, #efeito, .convite) { visibility:hidden; } /* a página atrás do palco apareceria por cima do vídeo do app */
   #palco::before { content:""; position:absolute; left:50%; top:46%; width:min(135vmin,1300px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle, rgba(242,179,61,.5) 0%, rgba(242,179,61,.14) 34%, rgba(242,179,61,0) 64%); opacity:calc(.3 + var(--luz) * .7); transform:translate(-50%,-50%) scale(calc(.72 + var(--luz) * .5)); pointer-events:none; }
   .palco-topo, .palco-centro, .dock { position:relative; }
   .palco-topo { display:flex; align-items:flex-start; gap:12px; padding:18px 20px; padding-top:max(18px, env(safe-area-inset-top)); }
